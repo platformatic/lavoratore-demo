@@ -9,12 +9,40 @@ receive any request, and forwards calls to the pod owning each object over a Cap
 Ownership is stored in Valkey by `@platformatic/coordinator`, and every object database is replicated to Postgres,
 so when a pod dies its objects move to another pod with their data.
 
-```
-[client] --HTTPS--> Envoy Gateway --> objects pod A ----ws:3043----> objects pod B (owner of "alpha")
-                                      objects pod B                  objects pod C
-                                           |  members, leases, alarms      |  SQLite replicas
-                                           v                               v
-                                         Valkey                         Postgres
+```mermaid
+flowchart TB
+    Client([Browser or curl])
+    GW["Envoy Gateway<br/>lavoratore-demo.plt"]
+
+    subgraph PodA["objects pod A"]
+        WA["objects workers<br/>fetch handler + Durable Object instances"]
+        CA["lavoratore-caposquadra"]
+        RA["lavoratore-replication"]
+    end
+
+    subgraph PodB["objects pod B, owner of alpha"]
+        WB["objects workers"]
+        CB["lavoratore-caposquadra"]
+        RB["lavoratore-replication"]
+    end
+
+    PodC["objects pod C"]
+
+    Valkey[("Valkey<br/>members, destinations,<br/>leases, fences, alarms")]
+    PG[("Postgres<br/>SQLite replica per object")]
+
+    Client --> GW
+    GW -->|any pod| WA
+    GW -.-> WB
+    GW -.-> PodC
+    WA -->|resolve owner| Valkey
+    WA -->|"forward the call<br/>Cap'n Web over WebSocket :3043"| WB
+    WB -->|lease and fence| Valkey
+    CA -->|heartbeat, alarms| Valkey
+    CB --> Valkey
+    WB -->|commits| RB
+    RB -->|stream transactions| PG
+    RA --> PG
 ```
 
 Each `objects` pod is a Watt instance with three applications:
