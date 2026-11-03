@@ -1,0 +1,34 @@
+{
+  "$schema": "https://schemas.platformatic.dev/wattpm/3.0.0.json",
+  "server": {
+    "hostname": "0.0.0.0",
+    "port": "{PORT}"
+  },
+  "entrypoint": "objects",
+  "applications": [
+    {
+      "id": "objects",
+      "path": "./services/objects",
+      "workers": "{PLT_OBJECTS_WORKERS}"
+    },
+    {
+      "id": "lavoratore-caposquadra",
+      "path": "./services/caposquadra",
+      "management": true
+    },
+    {
+      "id": "lavoratore-replication",
+      "path": "./services/replication"
+    }
+  ],
+  "logger": {
+    "level": "{PLT_LOG_LEVEL}"
+  },
+  "metrics": {
+    "enabled": true,
+    "hostname": "0.0.0.0",
+    "port": "{PLT_METRICS_PORT}"
+  },
+  "managementApi": true,
+  "restartOnError": false
+}

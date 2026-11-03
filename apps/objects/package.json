@@ -1,0 +1,21 @@
+{
+  "name": "objects",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wattpm dev",
+    "start": "wattpm start"
+  },
+  "dependencies": {
+    "@platformatic/lavoratore": "^0.1.0",
+    "@platformatic/lavoratore-caposquadra": "^0.1.0",
+    "@platformatic/lavoratore-replication": "^0.1.0",
+    "@platformatic/runtime": "^3.75.1",
+    "iovalkey": "^0.4.0",
+    "wattpm": "^3.75.1"
+  },
+  "workspaces": [
+    "services/*"
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "$schema": "https://schemas.platformatic.dev/@platformatic/lavoratore-caposquadra/0.1.0.json",
+  "module": "@platformatic/lavoratore-caposquadra"
+}

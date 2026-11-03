@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lavoratore Durable Objects</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1f2328; --muted: #656d76; --line: #d8dee4;
+    --accent: #0969da; --ok: #1a7f37; --bad: #cf222e;
+    --p0: #0969da; --p1: #8250df; --p2: #1a7f37; --p3: #bf8700; --p4: #cf222e; --p5: #0e8a8a; --p6: #a0416f; --p7: #6e7781;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d1117; --panel: #161b22; --text: #e6edf3; --muted: #8b949e; --line: #30363d; --accent: #58a6ff; --ok: #3fb950; --bad: #f85149; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 ui-sans-serif, system-ui, sans-serif; }
+  header { padding: 20px 24px 8px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px 24px 32px; max-width: 1400px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  section h2 { margin: 0 0 12px; font-size: 15px; }
+  .wide { grid-column: 1 / -1; }
+  .members { display: flex; flex-wrap: wrap; gap: 10px; }
+  .member { border: 1px solid var(--line); border-left: 6px solid var(--c); border-radius: 6px; padding: 8px 12px; min-width: 220px; }
+  .member.dead { opacity: .45; border-left-style: dashed; }
+  .member b { font-family: ui-monospace, monospace; font-size: 13px; }
+  .member small { display: block; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td code, .pod { font-family: ui-monospace, monospace; font-size: 12.5px; }
+  .pod { color: var(--c); font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .row label { color: var(--muted); min-width: 60px; }
+  input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; width: 140px; }
+  input.small { width: 80px; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  .log { max-height: 360px; overflow: auto; }
+  .log .err td { color: var(--bad); }
+  .muted { color: var(--muted); }
+  pre { margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; font-size: 12.5px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lavoratore Durable Objects</h1>
+  <p>Cloudflare Workers Durable Objects running on Watt, placed across pods with <code>@platformatic/coordinator</code>.
+    This page is served by <span id="served" class="pod">...</span>. Every call below lands on a random pod, which forwards it to the pod owning the object.</p>
+</header>
+<main>
+  <section class="wide">
+    <h2>Members <span id="membersCount" class="muted"></span></h2>
+    <div id="members" class="members"><span class="muted">Loading...</span></div>
+  </section>
+
+  <section>
+    <h2>Actions</h2>
+    <div class="row">
+      <label>Counter</label>
+      <input id="counterName" value="alpha">
+      <input id="counterBy" class="small" type="number" value="1">
+      <button data-call="counter/{counterName}/increment?by={counterBy}">Increment</button>
+      <button class="secondary" data-call="counter/{counterName}/read">Read</button>
+      <button class="secondary" id="burst">Burst x10</button>
+    </div>
+    <div class="row">
+      <label>Room</label>
+      <input id="roomName" value="lobby">
+      <input id="roomText" value="hello">
+      <button data-call="room/{roomName}/post?text={roomText}">Post</button>
+      <button class="secondary" data-call="room/{roomName}/list">List</button>
+    </div>
+    <div class="row">
+      <label>Alarm</label>
+      <input id="alarmName" value="clock">
+      <input id="alarmDelay" class="small" type="number" value="3000">
+      <button data-call="alarm/{alarmName}/schedule?delay={alarmDelay}">Schedule</button>
+      <button class="secondary" data-call="alarm/{alarmName}/status">Status</button>
+    </div>
+    <div class="row">
+      <label>New</label>
+      <button class="secondary" id="spread">Create 6 counters</button>
+      <span class="muted">new objects go to the least loaded member</span>
+    </div>
+    <h2 style="margin-top:16px">Last result</h2>
+    <pre id="result" class="muted">Click an action.</pre>
+  </section>
+
+  <section>
+    <h2>Objects <span id="objectsCount" class="muted"></span></h2>
+    <table>
+      <thead><tr><th>Class</th><th>Name</th><th>ID</th><th>Owner</th></tr></thead>
+      <tbody id="objects"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="wide">
+    <h2>Calls</h2>
+    <div class="log">
+      <table>
+        <thead><tr><th>Time</th><th>Call</th><th>Received by</th><th>Ran on</th><th>Thread</th><th>Result</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2>Try this</h2>
+    <pre id="commands"># Scale the members
+kubectl -n platformatic scale deploy/objects --replicas=5
+
+# Kill the owner of a counter: after ~15 s the next call restores it on another pod, from Postgres
+kubectl -n platformatic delete pod &lt;owner&gt;
+
+# Ownership in Valkey
+kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-demo:objects:members</pre>
+  </section>
+</main>
+<script>
+  const base = location.pathname.replace(/\/$/, '')
+  const names = new Map(JSON.parse(localStorage.getItem('lavoratore-demo-names') ?? '[]'))
+  const colors = new Map()
+
+  function color (pod) {
+    if (!pod) return 'var(--p7)'
+    if (!colors.has(pod)) colors.set(pod, `var(--p${colors.size % 7})`)
+    return colors.get(pod)
+  }
+
+  function podSpan (pod) {
+    return pod ? `<span class="pod" style="--c:${color(pod)}">${pod}</span>` : '<span class="muted">none</span>'
+  }
+
+  function shortId (id) {
+    return id ? id.slice(0, 8) + '…' : ''
+  }
+
+  async function api (path) {
+    const res = await fetch(`${base}/${path}`, { headers: { accept: 'application/json' } })
+    const body = await res.json()
+    return { status: res.status, receivedBy: res.headers.get('x-served-by-pod'), body }
+  }
+
+  async function refresh () {
+    try {
+      const [members, objects] = await Promise.all([api('members'), api('objects')])
+      document.getElementById('served').innerHTML = podSpan(members.receivedBy)
+      renderMembers(members.body.members, objects.body.objects)
+      renderObjects(objects.body.objects)
+    } catch (err) {
+      document.getElementById('members').innerHTML = `<span class="bad">${err.message}</span>`
+    }
+  }
+
+  function renderMembers (members, objects) {
+    const owned = new Map()
+    for (const o of objects) owned.set(o.owner, (owned.get(o.owner) ?? 0) + 1)
+    const alive = members.filter(m => m.alive)
+    document.getElementById('membersCount').textContent = `${alive.length} alive, ${members.length - alive.length} dead`
+    document.getElementById('members').innerHTML = members.map(m => `
+      <div class="member ${m.alive ? '' : 'dead'}" style="--c:${color(m.memberId)}">
+        <b>${m.memberId}</b>
+        <small>${m.alive ? `<span class="ok">alive</span> · load ${m.load} · owns ${owned.get(m.memberId) ?? 0}` : '<span class="bad">dead</span> · record expired'}</small>
+        <small>${m.address ?? ''}</small>
+      </div>`).join('') || '<span class="muted">No members yet</span>'
+  }
+
+  function renderObjects (objects) {
+    document.getElementById('objectsCount').textContent = `${objects.length}`
+    document.getElementById('objects').innerHTML = objects.map(o => `
+      <tr><td>${o.className}</td><td>${names.get(o.id) ?? '<span class="muted">?</span>'}</td><td><code title="${o.id}">${shortId(o.id)}</code></td><td>${podSpan(o.owner)}</td></tr>`).join('') ||
+      '<tr><td colspan="4" class="muted">No objects yet. Use an action.</td></tr>'
+  }
+
+  function fill (template) {
+    return template.replace(/\{(\w+)\}/g, (_, id) => encodeURIComponent(document.getElementById(id).value))
+  }
+
+  function summary (body) {
+    if (body.value !== undefined) return `value ${body.value}`
+    if (body.count !== undefined) return `${body.count} messages`
+    if (body.messages) return body.messages.map(m => m.text).join(', ') || 'empty'
+    if (body.runs) return body.runs.length ? `ran ${body.runs.length}x, last on ${body.runs.at(-1).member}` : (body.alarm ? 'scheduled' : 'no runs')
+    if (body.alarm) return `scheduled for ${new Date(body.alarm).toLocaleTimeString()}`
+    if (body.message) return body.message
+    return ''
+  }
+
+  function logCall (path, result) {
+    const body = result.body
+    if (body.id && body.name) {
+      names.set(body.id, body.name)
+      localStorage.setItem('lavoratore-demo-names', JSON.stringify([...names]))
+    }
+    const row = document.createElement('tr')
+    if (result.status >= 400) row.className = 'err'
+    row.innerHTML = `<td>${new Date().toLocaleTimeString()}</td><td><code>/${path}</code></td><td>${podSpan(result.receivedBy)}</td><td>${podSpan(body.member)}</td><td>${body.thread ?? ''}</td><td>${summary(body)}</td>`
+    const log = document.getElementById('log')
+    log.prepend(row)
+    while (log.children.length > 50) log.lastChild.remove()
+    document.getElementById('result').textContent = JSON.stringify(body, null, 2)
+    document.getElementById('result').className = ''
+  }
+
+  async function call (path) {
+    const result = await api(path)
+    logCall(path, result)
+    refresh()
+    return result
+  }
+
+  for (const button of document.querySelectorAll('button[data-call]')) {
+    button.addEventListener('click', () => call(fill(button.dataset.call)))
+  }
+
+  document.getElementById('burst').addEventListener('click', async () => {
+    const path = fill('counter/{counterName}/increment?by={counterBy}')
+    for (let i = 0; i < 10; i++) await call(path)
+  })
+
+  document.getElementById('spread').addEventListener('click', async () => {
+    const stamp = Date.now().toString(36).slice(-4)
+    for (const n of ['a', 'b', 'c', 'd', 'e', 'f']) await call(`counter/${n}-${stamp}/increment`)
+  })
+
+  refresh()
+  setInterval(refresh, 2000)
+</script>
+</body>
+</html>

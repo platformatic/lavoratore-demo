@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schemas.platformatic.dev/@platformatic/lavoratore/0.1.0.json",
+  "module": "@platformatic/lavoratore",
+  "lavoratore": {
+    "durableObjects": {
+      "storage": {
+        "path": "{PLT_DO_STORAGE_PATH}",
+        "replica": "{PLT_DO_REPLICA_URL}"
+      },
+      "placement": {
+        "type": "coordinator",
+        "redis": "{PLT_DO_VALKEY_URL}",
+        "keyPrefix": "lavoratore-demo",
+        "memberId": "{PLT_INSTANCE_ID}",
+        "address": "ws://{PLT_POD_IP}:{PLT_DO_PORT}",
+        "listen": { "host": "0.0.0.0", "port": "{PLT_DO_PORT}" },
+        "strategy": "least-loaded",
+        "ttl": 15,
+        "leaseTtl": 5000
+      },
+      "secret": "{PLT_DO_SECRET}",
+      "idleTimeout": 60000
+    }
+  }
+}
