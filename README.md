@@ -62,7 +62,6 @@ The repository is the Watt application deployed to every pod; desk takes its nam
 ```
 lavoratore-demo/
 ├── Dockerfile
-├── entrypoint.sh               # sets PLT_POD_IP, starts watt-extra
 ├── .env.sample                 # variables for running locally
 ├── package.json                # lavoratore, caposquadra, replication, pi-durable, runtime; lint
 ├── watt.json                   # the Watt instance: the three applications below
@@ -91,7 +90,8 @@ call and task checkpoint is committed to the object's storage before it is shown
 harness after an eviction, exactly as on Cloudflare. By default the model is pi's `faux` provider, with answers you
 script, so the demo needs no API key; set `PLT_AGENT_PROVIDER` to a pi-ai provider (`anthropic`, `openai`,
 `vercel-ai-gateway`, ...) and the provider's key for a real model (see [Using a real model](#using-a-real-model)). The
-agent has one tool, `increment_counter`, which calls a `Counter` object, usually on another pod. See
+agent has two tools: `increment_counter`, which calls a `Counter` object, usually on another pod, and `remind_me`,
+which schedules a durable reminder that comes back to the conversation as a new message. See
 [docs/pi-durable-agent.md](docs/pi-durable-agent.md).
 
 ## Prerequisites
@@ -159,8 +159,7 @@ and activation running the object in the body.
 | `GET /agent/:name/submit?text=hello&requestId=r1&wait=10000` | Submits an input to an `AgentSession`; the same `requestId` returns the same submission; `wait` waits up to that many ms for the answer |
 | `GET /agent/:name/transcript` | The transcript of the conversation |
 | `GET /agent/:name/state` | Running or idle, the earliest sleep, the stored alarm, the model |
-| `GET /agent/:name/script?responses=a,b,hang,tool:alpha` | Scripts the faux model: a text answers, `tool:<counter>` calls the tool, `hang` waits until the pod dies |
-| `GET /agent/:name/remind?delay=5000` | Starts a task sleeping on the object alarm |
+| `GET /agent/:name/script?responses=a,b,hang,tool:alpha,remind:30:text` | Scripts the faux model: a text answers, `tool:<counter>` increments a counter, `remind:<seconds>:<text>` schedules a reminder, `hang` waits until the pod dies |
 | `GET /agent/:name/task?id=20` | The state of a task |
 
 ## Tests
@@ -304,19 +303,23 @@ A model request in flight when the pod dies is retried on the pod that takes the
   `Recovered`, from a different pod. pi-durable counted the interrupted request as a failed attempt and retried it
   after its backoff, woken by the alarm; nothing was lost, since every commit was in Postgres.
 
-### 10. Agent wake-up
+### 10. Agent reminders
 
-A task sleeping in storage is woken by the object alarm, also after an eviction.
+The agent schedules a reminder with its `remind_me` tool. The reminder is a pi-durable task sleeping in the object's
+storage, woken by the object's alarm, so it arrives also after an eviction or the loss of the pod.
 
-- **Dashboard**: **Remind** with the default 90 seconds, longer than the 60 seconds idle timeout. The state shows the
-  sleep and the alarm. The object is evicted meanwhile; when the alarm fires the task completes, and `task` shows
-  the pod it woke on.
+- **Dashboard**: click **Remind me** in the Agent panel, which asks the agent for a reminder in 90 seconds, or ask
+  for one in your own words. The state line shows the sleep and the alarm. 90 seconds outlast the 60 seconds idle
+  timeout, so the object is evicted meanwhile; delete the owner pod too, to see the reminder fire on another pod.
 - **curl**:
   ```sh
-  curl -sk "$BASE/agent/bob/remind?delay=90000" | jq .task
-  sleep 95; curl -sk "$BASE/agent/bob/task?id=<task>" | jq .state
+  curl -sk "$BASE/agent/bob/script?responses=remind:90:check%20alpha,Scheduled,Got%20it" >/dev/null
+  curl -sk "$BASE/agent/bob/submit?text=remind+me&requestId=r10&wait=15000" | jq .answer
+  sleep 95; curl -sk $BASE/agent/bob/transcript | jq -r '.entries[-2:][] | "\(.kind): \(.text)"'
   curl -sk $BASE/agent/bob/state | jq .alarm   # null once nothing is pending
   ```
+- **Expected**: the transcript ends with `Reminder (set ..., fired on <pod>): check alpha` and the answer to it,
+  delivered once.
 
 ## Using a real model
 
@@ -369,11 +372,10 @@ Dockerfile:
 | `PLT_METRICS_PORT` | `9090` | Metrics and probes |
 | `PLT_WORKERS` | `2` | Threads of the `lavoratore-demo` application |
 | `PLT_INSTANCE_ID` | pod name (set by desk) | Member ID |
-| `PLT_POD_IP` | `hostname -i` (set by the entrypoint) | Address other pods connect to |
 | `PLT_DO_VALKEY_URL` | the cluster Valkey | Coordinator registry |
 | `PLT_DO_KEY_PREFIX` | `lavoratore-demo` | Valkey key prefix read by the dashboard (must match `placement.keyPrefix`) |
 | `PLT_DO_REPLICA_URL` | the cluster Postgres | Replica of the object databases |
-| `PLT_DO_SECRET` | `lavoratore-demo-secret` | Signs object IDs and authenticates pods |
+| `PLT_DO_SECRET` | `lavoratore-demo-secret` | Signs object IDs and authenticates pods. Public, which is fine for a local demo; set your own in a real deployment |
 | `PLT_DO_STORAGE_PATH` | `/tmp/durable-objects` | Local cache of the object databases |
 | `PLT_AGENT_PROVIDER` | `faux` | Model provider of `AgentSession`: `faux`, or a pi-ai provider such as `anthropic`, `openai`, `vercel-ai-gateway`, `openrouter`, `google` |
 | `PLT_AGENT_MODEL` | `claude-sonnet-5-5`, `gpt-6-sol`, `anthropic/claude-sonnet-5.5` | Model ID; required for providers without a default |

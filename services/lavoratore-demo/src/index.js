@@ -95,8 +95,7 @@ const routes = {
   'GET /agent/:name/submit?text=hello&requestId=r1&wait=10000': 'submits an input to a pi-durable agent (AgentSession object); the same requestId returns the same submission',
   'GET /agent/:name/transcript': 'the transcript of the agent conversation',
   'GET /agent/:name/state': 'what the agent harness waits for, and the stored alarm',
-  'GET /agent/:name/script?responses=a,b,hang,tool:alpha': 'scripts the answers of the faux model',
-  'GET /agent/:name/remind?delay=5000': 'starts a task sleeping on the object alarm',
+  'GET /agent/:name/script?responses=a,b,hang,tool:alpha,remind:30:text': 'scripts the answers of the faux model',
   'GET /agent/:name/task?id=...': 'the state of a task'
 }
 
@@ -121,7 +120,7 @@ export default {
         case 'favicon.svg/':
           return new Response(favicon, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' } })
         case 'info/':
-          return json({ member, thread: threadId })
+          return json({ member, thread: threadId, agentProvider: process.env.PLT_AGENT_PROVIDER ?? 'faux' })
         case 'members/':
           return json({ member, members: await listMembers() })
         case 'objects/':
@@ -150,8 +149,6 @@ export default {
           return json(await env.SESSIONS.getByName(name).state())
         case 'agent/script':
           return json(await env.SESSIONS.getByName(name).script((url.searchParams.get('responses') ?? '').split(',').filter(Boolean)))
-        case 'agent/remind':
-          return json(await env.SESSIONS.getByName(name).remind(Number(url.searchParams.get('delay') ?? 5000)))
         case 'agent/task':
           return json(await env.SESSIONS.getByName(name).task(url.searchParams.get('id')))
         default:

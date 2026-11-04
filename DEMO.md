@@ -94,19 +94,24 @@ The [README tests](README.md#tests) give the same scenarios as `curl` commands, 
 The Agent panel of the dashboard talks to an `AgentSession` Durable Object, which runs a
 [pi-durable](https://github.com/earendil-works/pi/tree/main/packages/durable) agent harness. Every model turn, tool
 call and task checkpoint is stored in the object, so the conversation moves with the object and survives the loss of
-its pod. The agent has one tool, `increment_counter`, which increments a `Counter` object, usually on another pod.
+its pod. The agent has two tools: `increment_counter`, which increments a `Counter` object, usually on another pod,
+and `remind_me`, which schedules a reminder that comes back to the conversation later.
 
 By default the model is pi's faux provider: no API key is needed, and you script its answers.
 
-1. **Conversation.** Type a message and click **Submit**. Without a script the model echoes it.
+1. **Conversation.** Type a message in the text box and press Enter (Shift+Enter adds a line). Without a script
+   the faux model echoes it.
 2. **Tool call.** In **Script**, keep `tool:alpha,Done incrementing` and click **Set answers**, then submit again. The
    transcript shows the tool call, the result from the `alpha` counter with the pod it ran on, and the answer.
 3. **Failover mid-answer.** Set the script `hang,Recovered` and submit: the state line shows the agent waiting for
    the model. Delete the pod named as the owner in the state line. After the member record expires, the request
    is retried on another pod, woken by the object's alarm, and the transcript ends with `Recovered`.
-4. **Durable sleep.** Click **Remind** with the default 90 seconds, longer than the idle timeout, so the object is
-   evicted while the task sleeps. The state line shows the sleep and the alarm; when the alarm fires the task
-   completes, also if you delete the owner pod meanwhile.
+4. **Reminders.** In the **Remind me** row, keep 90 seconds and click **Remind me**: it asks the agent, in words,
+   for a reminder, and the model calls `remind_me` (with the faux model the button scripts that call). The state
+   line shows the reminder sleeping and the alarm. 90 seconds outlast the 60 second idle timeout, so the
+   object is evicted meanwhile; delete its pod too if you like. When the alarm fires, the reminder arrives in the
+   conversation as a new message, from whichever pod owns the object then, and the agent answers it. You can also
+   ask in your own words, for example "remind me in two minutes to check the counter alpha".
 
 ### Using a real model
 

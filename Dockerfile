@@ -28,4 +28,4 @@ ENV PLT_DO_SECRET="lavoratore-demo-secret"
 ENV PLT_DO_STORAGE_PATH="/tmp/durable-objects"
 ENV PLT_AGENT_PROVIDER=faux
 
-CMD [ "./entrypoint.sh" ]
+CMD [ "watt-extra", "start" ]

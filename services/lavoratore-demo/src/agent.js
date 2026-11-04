@@ -6,7 +6,7 @@ import { createModels } from '@earendil-works/pi-ai/models'
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import { AssistantEntry, Harness, createRegistry, defineExtension, defineTask, defineTool, section } from '@earendil-works/pi-durable'
 import { openDurableObjectSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/cloudflare'
-import { obj, str } from '@earendil-works/pi-schema'
+import { int, obj, str } from '@earendil-works/pi-schema'
 import { DurableObject } from 'cloudflare:workers'
 import { threadId } from 'node:worker_threads'
 
@@ -23,20 +23,9 @@ const defaultModels = {
   'vercel-ai-gateway': 'anthropic/claude-sonnet-5.5'
 }
 
-// Sleeps until `at`, then completes with the time it woke at. Shows a durable sleep backed by the object's alarm.
-export const Reminder = defineTask({
-  name: 'demo.reminder',
-  version: 1,
-  initial: () => ({ phase: 'wait' }),
-  phases: {
-    wait: (task, runtime, ctx) => runtime.sleepUntil(task.input.at, { phase: 'deliver' }, ctx),
-    deliver: async (_task, runtime, ctx) => {
-      const woke = runtime.now()
-      await runtime.commit(() => ({ status: 'terminal', outcome: { status: 'completed', result: { woke, member, thread: threadId } } }), ctx)
-    }
-  },
-  abort: (_task, runtime, ctx) => runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx)
-})
+// Reminders are between 5 seconds and one hour away
+const minReminderSeconds = 5
+const maxReminderSeconds = 3600
 
 // The text of the last user message of a model request, for the default faux answers
 function lastUserText (request) {
@@ -94,12 +83,45 @@ export class AgentSession extends DurableObject {
       }
     })
 
+    // A durable reminder: it sleeps in the object's storage, woken by the object's alarm, so it fires even if the object
+    // was evicted or moved to another pod meanwhile. When it fires, the reminder is submitted to the conversation as a
+    // new message, which the agent answers.
+    const Reminder = defineTask({
+      name: 'demo.remind-me',
+      version: 1,
+      initial: () => ({ phase: 'wait' }),
+      phases: {
+        wait: (task, runtime, ctx) => runtime.sleepUntil(task.input.at, { phase: 'deliver' }, ctx),
+        deliver: async (task, runtime, ctx) => {
+          const root = await this.#harness.root(ctx)
+          // The request ID makes the delivery happen once, also when this phase reruns after a crash
+          await root.submit({ type: 'input', content: `Reminder (set ${task.input.setAt}, fired on ${member}): ${task.input.text}`, requestId: `reminder-${task.input.key}` }, ctx)
+          await runtime.commit(() => ({ status: 'terminal', outcome: { status: 'completed', result: { member, thread: threadId } } }), ctx)
+        }
+      },
+      abort: (_task, runtime, ctx) => runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx)
+    })
+
+    const remindMe = defineTool({
+      name: 'remind_me',
+      description: `Schedules a reminder: after the given number of seconds (${minReminderSeconds} to ${maxReminderSeconds}), the text comes back to you as a new message. Use it when the user asks to be reminded of something later.`,
+      parameters: obj({ seconds: int(), text: str() }),
+      execute: async args => {
+        const seconds = Math.min(Math.max(Math.round(args.seconds), minReminderSeconds), maxReminderSeconds)
+        const at = Date.now() + seconds * 1000
+        const root = await this.#harness.root(context)
+        const input = { at, text: args.text, setAt: new Date().toLocaleTimeString('en-GB'), key: crypto.randomUUID() }
+        const task = await root.commit(tx => tx.createTask(Reminder, input, { ownership: { kind: 'conversation' } }), context)
+        return { output: [{ type: 'text', text: `Reminder ${task} scheduled in ${seconds} seconds, at ${new Date(at).toLocaleTimeString('en-GB')}` }] }
+      }
+    })
+
     const registry = createRegistry()
     registry.install(defineExtension({
       name: 'demo',
-      tools: [incrementCounter],
+      tools: [incrementCounter, remindMe],
       tasks: [Reminder],
-      sections: [section('preamble', () => 'You are a demo agent running inside a Durable Object. Answer briefly.', { tag: false })]
+      sections: [section('preamble', () => 'You are a demo agent running inside a Durable Object. Answer briefly. When a message starts with "Reminder", it is a reminder you scheduled: tell the user about it.', { tag: false })]
     }))
 
     this.#harness = await Harness.open(await openDurableObjectSqliteStorage(ctx.storage), {
@@ -145,7 +167,7 @@ export class AgentSession extends DurableObject {
   }
 
   // The next scripted answer, read from storage so a new instance continues the script. "hang" waits for an abort,
-  // "tool:<counter>" calls the tool, anything else is the answer; without a script the model echoes the input.
+  // "tool:<counter>" calls the counter tool, "remind:<seconds>:<text>" calls remind_me, anything else is the answer; without a script the model echoes the input.
   #step () {
     return (request, options) => {
       const script = this.ctx.storage.kv.get('script') ?? { responses: [], next: 0 }
@@ -168,6 +190,11 @@ export class AgentSession extends DurableObject {
         })
       }
 
+      if (text.startsWith('remind:')) {
+        const [, seconds, ...rest] = text.split(':')
+        return fauxAssistantMessage([fauxToolCall('remind_me', { seconds: Number(seconds), text: rest.join(':') || 'reminder' })], { stopReason: 'toolUse' })
+      }
+
       if (text.startsWith('tool:')) {
         return fauxAssistantMessage([fauxToolCall('increment_counter', { name: text.slice(5) })], { stopReason: 'toolUse' })
       }
@@ -188,9 +215,18 @@ export class AgentSession extends DurableObject {
     }
   }
 
+  // The root conversation. Its stored model follows the provider of this pod, so a conversation created under the
+  // faux model keeps working on a pod configured with a real one, and the other way round.
   async #root () {
     await this.#ready
-    return this.#harness.root(context, { agent: { model: this.model } })
+    const root = await this.#harness.root(context, { agent: { model: this.model } })
+    const agent = await root.agent(context)
+
+    if (agent.model?.provider !== this.model.provider || agent.model?.modelId !== this.model.modelId) {
+      await root.configure({ model: this.model }, context)
+    }
+
+    return root
   }
 
   #location () {
@@ -246,15 +282,6 @@ export class AgentSession extends DurableObject {
   async state () {
     await this.#ready
     return { wake: this.#harness.wake(), alarm: await this.ctx.storage.getAlarm(), model: this.model, ...this.#location() }
-  }
-
-  async remind (delay) {
-    const root = await this.#root()
-    await this.#arm({ ...this.#harness.wake(), active: true })
-    const at = Date.now() + delay
-    const task = await root.commit(tx => tx.createTask(Reminder, { at }, { ownership: { kind: 'conversation' } }), context)
-    this.#harness.resume()
-    return { task, at, ...this.#location() }
   }
 
   async task (id) {

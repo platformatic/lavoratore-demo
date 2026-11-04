@@ -5,6 +5,21 @@ the date when an item is done.
 
 ## Done
 
+- 2026-11-04: agent: `remind_me` tool (durable reminder delivered to the conversation, verified across a SIGKILL
+  and restart) replaces the Sleep row; prompt is a text area, Enter sends; a conversation follows the pod's model.
+- 2026-11-04: desk#100 merged: unset profile variables become empty values, desk uses helm 4.5.0.
+- 2026-11-04: demo on lavoratore 0.2.0, whose member address defaults to the pod IP: `placement.address`,
+  `PLT_POD_IP` and `entrypoint.sh` removed; the image starts `watt-extra` directly.
+- 2026-11-04: lavoratore overview already fixed upstream (`51c87b4`); stale generated files discarded and the
+  checkout updated to `origin/main`.
+- 2026-11-04: out of scope: dashboard buttons for scaling and killing pods (the demo uses `kubectl`), the
+  lavoratore metrics in Grafana or ICC, and a load generator (no ICC changes).
+- 2026-11-04: decided to keep `PLT_DO_SECRET` hardwired in the Dockerfile: fine for a local demo.
+- 2026-11-04: ICC shows the application URL again (icc-3#1136, merged). lavoratore Publish workflow ran and
+  released 0.1.1. Demo redeployed with `--no-skew` and a real model through the Vercel AI Gateway. Repository
+  committed and pushed to `platformatic/lavoratore-demo`. Helm 4.4.0 restored and 4.5.0 released; the helm
+  `MANUAL.md` lists the `notifications` database.
+- 2026-11-04: `DEMO.md`: cluster setup with desk, deploy, the Durable Objects and the agent walkthroughs.
 - 2026-11-04: app renamed from `objects` to `lavoratore-demo`: folder, Kubernetes workload, ICC Watt, inner Watt
   application ID (so the Valkey keys and object IDs changed and the demo started with empty state). The app
   then moved from `apps/` to the repository root, with one `package.json`; deploy with `--dir .` from the root.
@@ -38,32 +53,13 @@ the date when an item is done.
 
 ## Next
 
-- [ ] ICC: open a PR from branch `fix/application-public-url` of icc3 (the Watt header shows the URL again, derived
-      from the hostname of the version serving traffic; regression since `8a17c725`, May 2025).
-- [ ] desk: open a PR from branch `fix/deploy-kube-context` (deploys pinned to the profile's kube context, early
-      failure when the cluster is missing). Found on 2026-11-04 when a deploy after `k3d cluster delete` went to the
-      `test-bd-eks-cluster` context and only failed because its SSO token had expired.
-- [ ] Redeploy the demo with `--no-skew` and the gateway env file; `agent.js` now makes a conversation follow the
-      pod's provider, and the dashboard shows a busy state while an answer is pending (both uncommitted).
-- [ ] Optional: a real model behind `PLT_AGENT_PROVIDER` with the key in an env file passed to `desk deploy`.
-- [ ] Commit the initial version of `lavoratore-demo` and create the GitHub repository.
-
-## Before releasing the demo
-
-- [ ] Run the lavoratore Publish workflow once (trusted publishers are configured on the three packages; they
-      expire if unused for two days).
-- [ ] Replace the demo secret in the Dockerfile (`PLT_DO_SECRET`) with a value injected at deploy time.
+- [ ] Merge helm#71: the Publish workflow with automatic version bump, which refuses existing versions.
+- [ ] desk kube context fix: stashed as `desk-kube-context-fix-2026-11-04` (`git stash apply 91db9eb` on
+      `fix/deploy-kube-context`); open its PR, then change `DEMO.md` and the README back to "desk deploys to the
+      profile's context" and drop the `current-context` check.
+- [ ] Commit the pending demo changes.
 
 ## Later
 
-- [ ] desk `development` profile: the upstream notifications settings require five `PLT_NOTIFICATIONS_*` variables
-      in `.env`, or ICC crash loops on an invalid recipient; placeholder values are in desk's `.env` now. Worth a
-      desk fix (skip the email provider when the variables are empty) or a README note.
-- [ ] Dashboard: buttons to scale the deployment and kill the owner of an object (needs an API with k8s access).
-- [ ] Show the lavoratore metrics (`lavoratore_do_*`) in Grafana or ICC.
-- [ ] A load generator to show `least-loaded` placement and the ICC scaler.
-- [ ] Add `POD_IP` as a `fieldRef` env variable in desk's deploy, so the entrypoint does not need `hostname -i`.
 - [ ] Dead members stay in the `<prefix>:members` set in Valkey (only their hash records expire); the dashboard
-      must filter by the record, or coordinator could prune them.
-- [ ] Fix the stale sentence in `lavoratore/docs/overview.md` ("Durable Objects are supported on a single node").
-- [ ] The database lists in the helm chart's `MANUAL.md` do not mention `notifications` (separate docs PR).
+      shows them greyed out. Coordinator could prune them.

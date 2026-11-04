@@ -35,6 +35,8 @@
   td code, .pod { font-family: ui-monospace, monospace; font-size: 12.5px; }
   .pod { color: var(--c); font-weight: 600; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  /* .row sets display, which would otherwise win over the hidden attribute */
+  [hidden] { display: none !important; }
   .row label { color: var(--muted); min-width: 60px; }
   input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; width: 140px; }
   input.small { width: 80px; }
@@ -42,10 +44,18 @@
   button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
   button:disabled { opacity: .5; cursor: default; }
   .log { max-height: 360px; overflow: auto; }
+  /* The Objects table scrolls inside its panel, with its header kept in view, so the page does not grow */
+  .objects-scroll { max-height: 400px; overflow: auto; }
+  .objects-scroll thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
   .log .err td { color: var(--bad); }
   .muted { color: var(--muted); }
   pre { margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; font-size: 12.5px; }
   .ok { color: var(--ok); } .bad { color: var(--bad); }
+  .prompt { display: grid; gap: 6px; margin-bottom: 10px; }
+  .prompt textarea { width: 100%; }
+  .prompt-actions { display: flex; gap: 8px; align-items: center; }
+  textarea { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; width: min(560px, 100%); resize: vertical; }
+  .note { margin: 0 0 10px; color: var(--muted); max-width: 90ch; }
   .transcript { max-height: 260px; overflow: auto; display: grid; gap: 6px; margin-top: 8px; }
   .entry { border-left: 3px solid var(--line); padding: 2px 8px; font-size: 13px; }
   .entry.pi-user { border-color: var(--accent); }
@@ -108,10 +118,12 @@
 
   <section>
     <h2>Objects <span id="objectsCount" class="muted"></span></h2>
-    <table>
-      <thead><tr><th>Class</th><th>Name</th><th>ID</th><th>Owner</th></tr></thead>
-      <tbody id="objects"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
-    </table>
+    <div class="objects-scroll">
+      <table>
+        <thead><tr><th>Class</th><th>Name</th><th>ID</th><th>Owner</th></tr></thead>
+        <tbody id="objects"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+      </table>
+    </div>
   </section>
 
   <section class="wide">
@@ -119,22 +131,33 @@
     <div class="row">
       <label>Session</label>
       <input id="agentName" value="bob">
-      <input id="agentText" value="increment alpha" style="width:260px">
-      <button data-call="agent/{agentName}/submit?text={agentText}&wait=15000">Submit</button>
       <span id="agentState" class="muted"></span>
     </div>
+    <div class="prompt">
+      <textarea id="agentText" rows="3" placeholder="Ask the agent. Enter sends, Shift+Enter adds a line.">Increment the counter alpha.</textarea>
+      <div class="prompt-actions">
+        <button id="agentSubmit" data-call="agent/{agentName}/submit?text={agentText}&wait=60000">Submit</button>
+        <span class="muted">Enter sends, Shift+Enter adds a line</span>
+      </div>
+    </div>
     <div class="row">
+      <label>Remind me</label>
+      <span>in</span>
+      <input id="remindSeconds" class="small" type="number" min="5" max="3600" value="90">
+      <span>seconds to</span>
+      <input id="remindText" value="check the counter alpha" style="width:260px">
+      <button class="secondary" id="remindButton">Remind me</button>
+    </div>
+    <div class="row" id="agentScriptRow" hidden>
       <label>Script</label>
       <input id="agentScript" value="tool:alpha,Done incrementing" style="width:260px">
       <button class="secondary" data-call="agent/{agentName}/script?responses={agentScript}">Set answers</button>
-      <span class="muted">answers of the faux model: text, <code>tool:&lt;counter&gt;</code>, or <code>hang</code> (waits until the pod dies)</span>
+      <span class="muted">the faux model has no intelligence: it replies with these answers, in order. A text is an answer, <code>tool:&lt;counter&gt;</code> increments that counter, <code>remind:&lt;seconds&gt;:&lt;text&gt;</code> schedules a reminder, <code>hang</code> never answers, to delete the owner pod while the request is in flight</span>
     </div>
-    <div class="row">
-      <label>Sleep</label>
-      <input id="agentDelay" class="small" type="number" value="90000">
-      <button class="secondary" data-call="agent/{agentName}/remind?delay={agentDelay}">Remind</button>
-      <span class="muted">a task sleeping on the object alarm, longer than the idle timeout so the object is evicted meanwhile</span>
-    </div>
+    <p class="note"><b>Remind me</b> asks the agent for a reminder, as you could in your own words. The agent schedules it
+      with its <code>remind_me</code> tool: the reminder sleeps in the object's storage and the object's alarm wakes it, so it
+      arrives in the conversation even if the object was evicted, or its pod deleted, in the meantime. 90 seconds outlast
+      the 60 seconds idle timeout. The agent's other tool, <code>increment_counter</code>, calls a Counter object.</p>
     <div id="agentTranscript" class="transcript"><span class="muted">No conversation yet. Submit a message.</span></div>
   </section>
 
@@ -206,7 +229,7 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
       const wake = state.body.wake ?? {}
       const alarm = state.body.alarm ? new Date(state.body.alarm).toLocaleTimeString() : 'none'
       const running = wake.active
-      document.getElementById('agentState').innerHTML = `owner ${podSpan(state.body.member)} · ${running ? '<span class="spinner"></span><span class="ok">running, waiting for the model</span>' : 'idle'}${wake.at ? ` · sleeping until ${new Date(wake.at).toLocaleTimeString()}` : ''} · alarm ${alarm}`
+      document.getElementById('agentState').innerHTML = `${escape(state.body.model?.modelId ?? '')} · owner ${podSpan(state.body.member)} · ${running ? '<span class="spinner"></span><span class="ok">running, waiting for the model</span>' : 'idle'}${wake.at ? ` · sleeping until ${new Date(wake.at).toLocaleTimeString()}` : ''} · alarm ${alarm}`
       const entries = transcript.body.entries.filter(e => e.kind !== 'pi.system')
       const box = document.getElementById('agentTranscript')
       const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40
@@ -275,8 +298,11 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
     const log = document.getElementById('log')
     log.prepend(row)
     while (log.children.length > 50) log.lastChild.remove()
-    document.getElementById('result').textContent = JSON.stringify(body, null, 2)
-    document.getElementById('result').className = ''
+    // Last result belongs to the Durable Objects actions; the agent shows its results in its transcript
+    if (!path.startsWith('agent/')) {
+      document.getElementById('result').textContent = JSON.stringify(body, null, 2)
+      document.getElementById('result').className = ''
+    }
   }
 
   async function call (path) {
@@ -305,6 +331,44 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
       button.innerHTML = label
     }
   }
+
+  // Enter in a field runs the first action of its row, as clicking it would
+  for (const input of document.querySelectorAll('.row input, .row textarea')) {
+    input.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing || event.shiftKey) return
+      event.preventDefault()
+      input.closest('.row').querySelector('button')?.click()
+    })
+  }
+
+  document.getElementById('agentText').addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || event.shiftKey) return
+    event.preventDefault()
+    document.getElementById('agentSubmit').click()
+  })
+
+  // Remind me sends a request in words to the agent, which schedules the reminder with its tool. The faux model has
+  // no intelligence, so it is scripted to call the tool instead.
+  let agentProvider = 'faux'
+  document.getElementById('remindButton').addEventListener('click', event => busy(event.currentTarget, async () => {
+    const name = encodeURIComponent(document.getElementById('agentName').value)
+    const seconds = Number(document.getElementById('remindSeconds').value) || 90
+    const what = document.getElementById('remindText').value.trim() || 'check the counter alpha'
+    const text = `Remind me in ${seconds} seconds to ${what}.`
+    if (agentProvider === 'faux') {
+      await api(`agent/${name}/script?responses=${encodeURIComponent(`remind:${seconds}:${what},Reminder scheduled,Here is your reminder: ${what}`)}`)
+    }
+    showPendingAnswer(text)
+    await call(`agent/${name}/submit?text=${encodeURIComponent(text)}&wait=60000`)
+  }))
+
+  // The Script row only matters for the faux model; with a real model the answers come from the model
+  api('info').then(({ body }) => {
+    agentProvider = body.agentProvider
+    document.getElementById('agentScriptRow').hidden = body.agentProvider !== 'faux'
+  }).catch(() => {
+    document.getElementById('agentScriptRow').hidden = false
+  })
 
   for (const button of document.querySelectorAll('button[data-call]')) {
     button.addEventListener('click', () => busy(button, async () => {
