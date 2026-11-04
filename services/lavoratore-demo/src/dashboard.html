@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lavoratore Durable Objects</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
   :root {
     --bg: #f6f7f9; --panel: #ffffff; --text: #1f2328; --muted: #656d76; --line: #d8dee4;
@@ -45,13 +46,26 @@
   .muted { color: var(--muted); }
   pre { margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; font-size: 12.5px; }
   .ok { color: var(--ok); } .bad { color: var(--bad); }
+  .transcript { max-height: 260px; overflow: auto; display: grid; gap: 6px; margin-top: 8px; }
+  .entry { border-left: 3px solid var(--line); padding: 2px 8px; font-size: 13px; }
+  .entry.pi-user { border-color: var(--accent); }
+  .entry.pi-assistant { border-color: var(--ok); }
+  .entry.pi-tool-result { border-color: var(--p3); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+  .entry small { color: var(--muted); display: block; font-size: 11px; }
+  .entry.pending { border-color: var(--muted); color: var(--muted); font-style: italic; animation: pulse 1.2s ease-in-out infinite; }
+  button.busy { opacity: .7; cursor: progress; }
+  .spinner { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: .5; } }
+  @media (prefers-reduced-motion: reduce) { .spinner, .entry.pending { animation: none; } }
 </style>
 </head>
 <body>
 <header>
   <h1>Lavoratore Durable Objects</h1>
   <p>Cloudflare Workers Durable Objects running on Watt, placed across pods with <code>@platformatic/coordinator</code>.
-    This page is served by <span id="served" class="pod">...</span>. Every call below lands on a random pod, which forwards it to the pod owning the object.</p>
+    This page is served by <span id="served" class="pod">...</span>.</p>
+  <p>Every call below lands on a random pod, which forwards it to the pod owning the object.</p>
 </header>
 <main>
   <section class="wide">
@@ -101,6 +115,30 @@
   </section>
 
   <section class="wide">
+    <h2>Agent <span class="muted">a <a href="https://github.com/earendil-works/pi/tree/main/packages/durable">pi-durable</a> harness inside an <code>AgentSession</code> Durable Object</span></h2>
+    <div class="row">
+      <label>Session</label>
+      <input id="agentName" value="bob">
+      <input id="agentText" value="increment alpha" style="width:260px">
+      <button data-call="agent/{agentName}/submit?text={agentText}&wait=15000">Submit</button>
+      <span id="agentState" class="muted"></span>
+    </div>
+    <div class="row">
+      <label>Script</label>
+      <input id="agentScript" value="tool:alpha,Done incrementing" style="width:260px">
+      <button class="secondary" data-call="agent/{agentName}/script?responses={agentScript}">Set answers</button>
+      <span class="muted">answers of the faux model: text, <code>tool:&lt;counter&gt;</code>, or <code>hang</code> (waits until the pod dies)</span>
+    </div>
+    <div class="row">
+      <label>Sleep</label>
+      <input id="agentDelay" class="small" type="number" value="90000">
+      <button class="secondary" data-call="agent/{agentName}/remind?delay={agentDelay}">Remind</button>
+      <span class="muted">a task sleeping on the object alarm, longer than the idle timeout so the object is evicted meanwhile</span>
+    </div>
+    <div id="agentTranscript" class="transcript"><span class="muted">No conversation yet. Submit a message.</span></div>
+  </section>
+
+  <section class="wide">
     <h2>Calls</h2>
     <div class="log">
       <table>
@@ -113,13 +151,13 @@
   <section class="wide">
     <h2>Try this</h2>
     <pre id="commands"># Scale the members
-kubectl -n platformatic scale deploy/objects --replicas=5
+kubectl -n platformatic scale deploy -l app.kubernetes.io/name=lavoratore-demo --replicas=5
 
 # Kill the owner of a counter: after ~15 s the next call restores it on another pod, from Postgres
 kubectl -n platformatic delete pod &lt;owner&gt;
 
 # Ownership in Valkey
-kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-demo:objects:members</pre>
+kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-demo:lavoratore-demo:members</pre>
   </section>
 </main>
 <script>
@@ -156,7 +194,35 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
     } catch (err) {
       document.getElementById('members').innerHTML = `<span class="bad">${err.message}</span>`
     }
+    refreshAgent()
   }
+
+  // The agent panel follows the session name: transcript and state, only when the object was already created
+  async function refreshAgent () {
+    const name = document.getElementById('agentName').value
+    if (!agents.has(name)) return
+    try {
+      const [transcript, state] = await Promise.all([api(`agent/${encodeURIComponent(name)}/transcript`), api(`agent/${encodeURIComponent(name)}/state`)])
+      const wake = state.body.wake ?? {}
+      const alarm = state.body.alarm ? new Date(state.body.alarm).toLocaleTimeString() : 'none'
+      const running = wake.active
+      document.getElementById('agentState').innerHTML = `owner ${podSpan(state.body.member)} · ${running ? '<span class="spinner"></span><span class="ok">running, waiting for the model</span>' : 'idle'}${wake.at ? ` · sleeping until ${new Date(wake.at).toLocaleTimeString()}` : ''} · alarm ${alarm}`
+      const entries = transcript.body.entries.filter(e => e.kind !== 'pi.system')
+      const box = document.getElementById('agentTranscript')
+      const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40
+      box.innerHTML = (entries.map(e => `<div class="entry ${e.kind.replace('.', '-')}"><small>${e.kind}</small>${escape(e.text)}</div>`).join('') || '<span class="muted">No conversation yet. Submit a message.</span>') +
+        (running ? '<div class="entry pending">waiting for the model...</div>' : '')
+      if (atBottom) box.scrollTop = box.scrollHeight
+    } catch (err) {
+      document.getElementById('agentState').innerHTML = `<span class="bad">${err.message}</span>`
+    }
+  }
+
+  function escape (text) {
+    return String(text).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
+  }
+
+  const agents = new Set(JSON.parse(localStorage.getItem('lavoratore-demo-agents') ?? '[]'))
 
   function renderMembers (members, objects) {
     const owned = new Map()
@@ -183,6 +249,11 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
   }
 
   function summary (body) {
+    if (body.answer !== undefined) return `answer: ${body.answer}`
+    if (body.submission !== undefined) return `submission ${body.submission} ${body.status ?? 'admitted'}`
+    if (body.entries) return `${body.entries.length} entries`
+    if (body.responses) return `script: ${body.responses.join(', ')}`
+    if (body.task !== undefined && body.at) return `task ${body.task} sleeps until ${new Date(body.at).toLocaleTimeString()}`
     if (body.value !== undefined) return `value ${body.value}`
     if (body.count !== undefined) return `${body.count} messages`
     if (body.messages) return body.messages.map(m => m.text).join(', ') || 'empty'
@@ -209,25 +280,58 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
   }
 
   async function call (path) {
+    if (path.startsWith('agent/')) {
+      agents.add(decodeURIComponent(path.split('/')[1]))
+      localStorage.setItem('lavoratore-demo-agents', JSON.stringify([...agents]))
+    }
     const result = await api(path)
     logCall(path, result)
     refresh()
     return result
   }
 
-  for (const button of document.querySelectorAll('button[data-call]')) {
-    button.addEventListener('click', () => call(fill(button.dataset.call)))
+  // While a call runs the button shows it, and a second click is ignored
+  async function busy (button, work) {
+    if (button.disabled) return
+    const label = button.innerHTML
+    button.disabled = true
+    button.classList.add('busy')
+    button.innerHTML = '<span class="spinner"></span>' + label
+    try {
+      await work()
+    } finally {
+      button.disabled = false
+      button.classList.remove('busy')
+      button.innerHTML = label
+    }
   }
 
-  document.getElementById('burst').addEventListener('click', async () => {
+  for (const button of document.querySelectorAll('button[data-call]')) {
+    button.addEventListener('click', () => busy(button, async () => {
+      const path = fill(button.dataset.call)
+      if (path.startsWith('agent/') && path.includes('/submit')) showPendingAnswer(document.getElementById('agentText').value)
+      await call(path)
+    }))
+  }
+
+  // The user message and a placeholder for the answer, shown until the next poll replaces them with the stored transcript
+  function showPendingAnswer (text) {
+    const transcript = document.getElementById('agentTranscript')
+    if (transcript.querySelector('.muted')) transcript.innerHTML = ''
+    transcript.insertAdjacentHTML('beforeend', `<div class="entry pi-user"><small>pi.user</small>${escape(text)}</div><div class="entry pending">waiting for the model...</div>`)
+    transcript.scrollTop = transcript.scrollHeight
+    document.getElementById('agentState').innerHTML = '<span class="spinner"></span>submitting'
+  }
+
+  document.getElementById('burst').addEventListener('click', event => busy(event.currentTarget, async () => {
     const path = fill('counter/{counterName}/increment?by={counterBy}')
     for (let i = 0; i < 10; i++) await call(path)
-  })
+  }))
 
-  document.getElementById('spread').addEventListener('click', async () => {
+  document.getElementById('spread').addEventListener('click', event => busy(event.currentTarget, async () => {
     const stamp = Date.now().toString(36).slice(-4)
     for (const n of ['a', 'b', 'c', 'd', 'e', 'f']) await call(`counter/${n}-${stamp}/increment`)
-  })
+  }))
 
   refresh()
   setInterval(refresh, 2000)

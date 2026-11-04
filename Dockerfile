@@ -10,7 +10,7 @@ WORKDIR $APP_HOME
 
 COPY ./ ./
 
-RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm install
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm install --omit=dev
 
 EXPOSE 3042
 EXPOSE 3043
@@ -20,11 +20,12 @@ ENV PORT=3042
 ENV PLT_DO_PORT=3043
 ENV PLT_METRICS_PORT=9090
 ENV PLT_LOG_LEVEL=info
-ENV PLT_OBJECTS_WORKERS=2
+ENV PLT_WORKERS=2
 ENV PLT_ICC_URL="http://icc.platformatic.svc.cluster.local"
 ENV PLT_DO_VALKEY_URL="redis://:default@valkey.default.svc.cluster.local:6379"
 ENV PLT_DO_REPLICA_URL="postgres://postgres:postgres@postgres.default.svc.cluster.local:5432/postgres"
 ENV PLT_DO_SECRET="lavoratore-demo-secret"
 ENV PLT_DO_STORAGE_PATH="/tmp/durable-objects"
+ENV PLT_AGENT_PROVIDER=faux
 
 CMD [ "./entrypoint.sh" ]

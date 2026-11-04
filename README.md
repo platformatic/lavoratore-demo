@@ -4,7 +4,7 @@ Demo of [`@platformatic/lavoratore`](https://github.com/platformatic/lavoratore)
 several Watt instances with [`@platformatic/coordinator`](https://github.com/platformatic/coordinator), running in
 a local Kubernetes cluster managed by [`desk`](https://github.com/platformatic/desk), with ICC as the control panel.
 
-One Watt application, `objects`, is deployed with N replicas. Every pod is a *member* of the application: it can
+One Watt application, `lavoratore-demo`, is deployed with N replicas. Every pod is a *member* of the application: it can
 receive any request, and forwards calls to the pod owning each object over a Cap'n Web session on WebSocket.
 Ownership is stored in Valkey by `@platformatic/coordinator`, and every object database is replicated to Postgres,
 so when a pod dies its objects move to another pod with their data.
@@ -14,19 +14,19 @@ flowchart TB
     Client([Browser or curl])
     GW["Envoy Gateway<br/>lavoratore-demo.plt"]
 
-    subgraph PodA["objects pod A"]
-        WA["objects workers<br/>fetch handler + Durable Object instances"]
+    subgraph PodA["pod A"]
+        WA["lavoratore-demo workers<br/>fetch handler + Durable Object instances"]
         CA["lavoratore-caposquadra"]
         RA["lavoratore-replication"]
     end
 
-    subgraph PodB["objects pod B, owner of alpha"]
-        WB["objects workers"]
+    subgraph PodB["pod B, owner of alpha"]
+        WB["lavoratore-demo workers"]
         CB["lavoratore-caposquadra"]
         RB["lavoratore-replication"]
     end
 
-    PodC["objects pod C"]
+    PodC["pod C"]
 
     Valkey[("Valkey<br/>members, destinations,<br/>leases, fences, alarms")]
     PG[("Postgres<br/>SQLite replica per object")]
@@ -45,46 +45,58 @@ flowchart TB
     RA --> PG
 ```
 
-Each `objects` pod is a Watt instance with three applications:
+Each pod is a Watt instance with three applications:
 
 | Application | Package | Role |
 | --- | --- | --- |
-| `objects` | `@platformatic/lavoratore` | The Worker: `Counter`, `Room` and `Alarmed` Durable Objects, plus the HTTP API |
+| `lavoratore-demo` | `@platformatic/lavoratore` | The Worker: `Counter`, `Room`, `Alarmed` and `AgentSession` Durable Objects, plus the HTTP API |
 | `lavoratore-caposquadra` | `@platformatic/lavoratore-caposquadra` | Refreshes the member record and delivers alarms |
 | `lavoratore-replication` | `@platformatic/lavoratore-replication` | Streams the object databases to Postgres |
 
 ## Layout
 
+The repository is the Watt application deployed to every pod; desk takes its name from the folder.
+
 ```
 lavoratore-demo/
-├── package.json                    # lint only; the application has its own
-├── eslint.config.js
-├── TASKS.md                        # what is done and what is next
-└── apps/
-    └── objects/                    # the Watt application deployed to every pod
-        ├── Dockerfile
-        ├── entrypoint.sh           # sets PLT_POD_IP, starts watt-extra
-        ├── .env.sample             # variables for running locally
-        ├── package.json            # @platformatic/lavoratore, -caposquadra, -replication, runtime, iovalkey
-        ├── watt.json               # the Watt instance: the three applications below
-        └── services/
-            ├── objects/            # the Worker
-            │   ├── watt.json       # Durable Objects placement, storage and replication
-            │   ├── wrangler.jsonc  # bindings and migrations
-            │   └── src/
-            │       ├── index.js    # the classes and the HTTP API
-            │       ├── dashboard.html
-            │       └── registry.js # members and objects read from Valkey, for the dashboard
-            ├── caposquadra/
-            └── replication/
+├── Dockerfile
+├── entrypoint.sh               # sets PLT_POD_IP, starts watt-extra
+├── .env.sample                 # variables for running locally
+├── package.json                # lavoratore, caposquadra, replication, pi-durable, runtime; lint
+├── watt.json                   # the Watt instance: the three applications below
+├── services/
+│   ├── lavoratore-demo/        # the Worker
+│   │   ├── watt.json           # Durable Objects placement, storage and replication
+│   │   ├── wrangler.jsonc      # bindings and migrations
+│   │   └── src/
+│   │       ├── index.js        # the classes and the HTTP API
+│   │       ├── agent.js        # AgentSession: a pi-durable agent harness in a Durable Object
+│   │       ├── registry.js     # members and objects read from Valkey, for the dashboard
+│   │       ├── dashboard.html
+│   │       └── favicon.svg
+│   ├── caposquadra/
+│   └── replication/
+├── docs/                       # design notes
+└── TASKS.md                    # what is done and what is next
 ```
 
 The lavoratore packages are private on npm: installing them, locally or in the image build, needs an npm account
 which is a member of the `@platformatic` organization.
 
+`AgentSession` runs an AI agent inside a Durable Object with
+[`@earendil-works/pi-durable`](https://github.com/earendil-works/pi/tree/main/packages/durable): every model turn, tool
+call and task checkpoint is committed to the object's storage before it is shown, and the object's alarm wakes the
+harness after an eviction, exactly as on Cloudflare. By default the model is pi's `faux` provider, with answers you
+script, so the demo needs no API key; set `PLT_AGENT_PROVIDER` to a pi-ai provider (`anthropic`, `openai`,
+`vercel-ai-gateway`, ...) and the provider's key for a real model (see [Using a real model](#using-a-real-model)). The
+agent has one tool, `increment_counter`, which calls a `Counter` object, usually on another pod. See
+[docs/pi-durable-agent.md](docs/pi-durable-agent.md).
+
 ## Prerequisites
 
-- The `desk` CLI, with `ICC_REPO` and `MACHINIST_REPO` in its `.env`.
+- The `desk` CLI, with `ICC_REPO` and `MACHINIST_REPO` in its `.env`. The `development` profile also needs the five
+  `PLT_NOTIFICATIONS_*` variables of desk's `.env.sample`, with valid values even though delivery is disabled;
+  without them ICC crash loops on an invalid recipient.
 - Docker, k3d, kubectl and Helm (`desk doctor`).
 - `/etc/hosts` entries for `icc.plt` and `svcs.gw.plt` (see the desk README).
 - `npm login` with an account of the `@platformatic` organization. `desk deploy` passes `~/.npmrc` to the image
@@ -104,19 +116,27 @@ Then:
 ```sh
 desk cluster up --profile development
 
-cd apps/objects
-desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-replicas 3 --max-replicas 6
+desk deploy --profile development --dir . --hostname lavoratore-demo.plt --no-skew --min-replicas 3 --max-replicas 6
 ```
 
+Run `desk deploy` from the repository root. It deploys to the cluster of the profile, through the
+`k3d-plt-development` kube context, never to the current context of your kubeconfig.
+
 The dashboard is at `https://lavoratore-demo.plt/` (self-signed certificate), and the application is listed in ICC
-at `https://icc.plt`. Without `--hostname` the application is served at `https://svcs.gw.plt/objects/`.
+at `https://icc.plt`. Without `--hostname` the application is served at `https://svcs.gw.plt/lavoratore-demo/`.
+
+`--no-skew` matters. The `development` profile enables skew protection, under which every deploy creates a new
+versioned workload and keeps the previous one running for a while. Those older pods stay members of the application
+and keep owning objects, with their own code and configuration, so calls to those objects run the old version. With
+`--no-skew` there is one `lavoratore-demo` workload, replaced in place by each deploy.
 
 ## Dashboard
 
 The page at `/` is static HTML served by the Worker. It polls the members and the placed objects from Valkey
 every two seconds, and runs the actions below from the browser, showing for every call the pod which received it
-and the pod, thread and activation which ran the object. Use it to scale the deployment from ICC or `kubectl`,
-kill the owner of an object and watch it move.
+and the pod and worker thread which ran the object. The Agent panel sends prompts to an `AgentSession` and shows
+its transcript; while an answer is pending, the panel shows that it is waiting for the model. Use the page while
+you scale the deployment from ICC or `kubectl`, or kill the owner of an object, to watch the objects move.
 
 ## API
 
@@ -135,6 +155,12 @@ and activation running the object in the body.
 | `GET /room/:name/list` | Lists its messages |
 | `GET /alarm/:name/schedule?delay=5000` | Schedules the alarm of an `Alarmed` object |
 | `GET /alarm/:name/status` | Shows when the alarm ran, and on which pod |
+| `GET /agent/:name/submit?text=hello&requestId=r1&wait=10000` | Submits an input to an `AgentSession`; the same `requestId` returns the same submission; `wait` waits up to that many ms for the answer |
+| `GET /agent/:name/transcript` | The transcript of the conversation |
+| `GET /agent/:name/state` | Running or idle, the earliest sleep, the stored alarm, the model |
+| `GET /agent/:name/script?responses=a,b,hang,tool:alpha` | Scripts the faux model: a text answers, `tool:<counter>` calls the tool, `hang` waits until the pod dies |
+| `GET /agent/:name/remind?delay=5000` | Starts a task sleeping on the object alarm |
+| `GET /agent/:name/task?id=20` | The state of a task |
 
 ## Tests
 
@@ -167,7 +193,7 @@ New objects go to the least loaded member.
 - **curl**:
   ```sh
   for n in a b c d e f; do curl -sk $BASE/counter/$n/increment | jq -r '"\(.name) -> \(.member)"'; done
-  kubectl exec -n default valkey-0 -- valkey-cli -a default --scan --pattern 'lavoratore-demo:objects:destination:*'
+  kubectl exec -n default valkey-0 -- valkey-cli -a default --scan --pattern 'lavoratore-demo:lavoratore-demo:destination:*'
   ```
 - **Expected**: the counters spread over the live members, and each one has a `destination` key in Valkey holding
   its owner. The load is the number of active objects of the member, read by `lavoratore-caposquadra` from the
@@ -217,7 +243,7 @@ The objects of a dead pod move to another pod, with their data.
   ```
 - **Expected**: the counter continues from its last value on another pod, restored from the Postgres replica.
   The dead pod stays in the members list, greyed out, until the set is cleaned. Calls made while the member record
-  has not expired yet fail with `PLT_LAVORATORE_DO_UNAVAILABLE` and are retried by the dashboard on the next click.
+  has not expired yet fail with `PLT_LAVORATORE_DO_UNAVAILABLE`; click again after a few seconds.
 
 ### 6. Scaling
 
@@ -225,7 +251,7 @@ Members join and leave without moving the existing objects.
 
 - **Dashboard**: scale from ICC at `https://icc.plt`, or:
   ```sh
-  kubectl -n platformatic scale deploy/objects --replicas=5
+  kubectl -n platformatic scale deploy/lavoratore-demo --replicas=5
   ```
   then click **Create 6 counters** again.
 - **Expected**: the new pods appear as alive members within a few seconds and receive the new objects, being the
@@ -236,12 +262,82 @@ Members join and leave without moving the existing objects.
 
 A new image moves every object once, without losing data.
 
-- Edit the Worker or lavoratore, then redeploy with the same `desk deploy` command, or restart the pods:
+- Edit the Worker, then redeploy with the same `desk deploy` command, or restart the pods:
   ```sh
-  kubectl -n platformatic rollout restart deploy/objects
+  kubectl -n platformatic rollout restart deploy/lavoratore-demo
   ```
 - **Expected**: the counters and rooms read the same values on the new pods. In-flight calls during the rollout can
   fail once with a gateway error while the endpoints change.
+
+### 8. Agent conversation
+
+A pi-durable agent whose transcript lives in the object, and moves with it.
+
+- **Dashboard**: in the Agent panel, **Submit** a message. Without a script the faux model echoes it. Set the script
+  `tool:alpha,Done incrementing` and submit again: the transcript shows the tool call, the result from the
+  `alpha` counter (with the pod it ran on) and the answer.
+- **curl**:
+  ```sh
+  curl -sk "$BASE/agent/bob/submit?text=hello&requestId=r1&wait=10000" | jq .answer
+  curl -sk "$BASE/agent/bob/script?responses=tool:alpha,Done" >/dev/null
+  curl -sk "$BASE/agent/bob/submit?text=increment+alpha&requestId=r2&wait=15000" | jq .answer
+  curl -sk $BASE/agent/bob/transcript | jq '.entries[] | "\(.kind): \(.text)"'
+  ```
+- **Expected**: `pi.user`, `pi.assistant` with the tool call, `pi.tool-result` naming the pod of the counter, and the
+  answer. Wait past the idle timeout, or delete the owner pod: the transcript reads the same from another pod.
+
+### 9. Agent failover mid-turn
+
+A model request in flight when the pod dies is retried on the pod that takes the object over.
+
+- **Dashboard**: set the script `hang,Recovered`, submit; the state shows `running`. Delete the owner pod. After the
+  member TTL the state shows the retry sleeping, the alarm fires, and the transcript ends with `Recovered`.
+- **curl**:
+  ```sh
+  curl -sk "$BASE/agent/carol/script?responses=hang,Recovered" >/dev/null
+  curl -sk "$BASE/agent/carol/submit?text=slow&requestId=c1" | jq .member
+  kubectl -n platformatic delete pod <that member>
+  sleep 60; curl -sk "$BASE/agent/carol/submit?text=slow&requestId=c1&wait=10000" | jq '{member, status, answer}'
+  ```
+- **Expected**: the resubmit with the same `requestId` returns the original submission, now `done` with
+  `Recovered`, from a different pod. pi-durable counted the interrupted request as a failed attempt and retried it
+  after its backoff, woken by the alarm; nothing was lost, since every commit was in Postgres.
+
+### 10. Agent wake-up
+
+A task sleeping in storage is woken by the object alarm, also after an eviction.
+
+- **Dashboard**: **Remind** with the default 90 seconds, longer than the 60 seconds idle timeout. The state shows the
+  sleep and the alarm. The object is evicted meanwhile; when the alarm fires the task completes, and `task` shows
+  the pod it woke on.
+- **curl**:
+  ```sh
+  curl -sk "$BASE/agent/bob/remind?delay=90000" | jq .task
+  sleep 95; curl -sk "$BASE/agent/bob/task?id=<task>" | jq .state
+  curl -sk $BASE/agent/bob/state | jq .alarm   # null once nothing is pending
+  ```
+
+## Using a real model
+
+Put the provider and its key in an env file outside the repository and pass it to the deploy:
+
+```sh
+# ~/lavoratore-agent.env, for the Vercel AI Gateway
+PLT_AGENT_PROVIDER=vercel-ai-gateway
+PLT_AGENT_MODEL=anthropic/claude-sonnet-5.5
+AI_GATEWAY_API_KEY=...
+```
+
+```sh
+desk deploy --profile development --dir . --hostname lavoratore-demo.plt --no-skew --min-replicas 3 --max-replicas 6 \
+  --envfile ~/lavoratore-agent.env
+```
+
+Anthropic directly: `PLT_AGENT_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`; OpenAI: `openai` with `OPENAI_API_KEY`.
+A conversation follows the provider of the pod running it, so one started under the faux model continues with the
+real model after this redeploy. With a real model `submit` waits for the answer, so use a generous `wait`; asking "increment the counter alpha twice"
+makes the model call the tool. The `script` route only affects the faux model, so the failover test is run by
+deleting the owner pod while a long answer streams.
 
 ## Running locally
 
@@ -251,7 +347,6 @@ Two instances on one machine, against a local Valkey and Postgres:
 docker run -d --name valkey -p 6379:6379 valkey/valkey:8
 docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
 
-cd apps/objects
 npm install
 cp .env.sample .env   # the defaults match the two containers above
 
@@ -263,14 +358,15 @@ Then open `http://127.0.0.1:3042/` or `http://127.0.0.1:3052/`: both show the sa
 
 ## Configuration
 
-Environment variables read by `watt.json` and `services/objects/watt.json`, with the defaults set in the Dockerfile:
+Environment variables read by `watt.json` and `services/lavoratore-demo/watt.json`, with the defaults set in the
+Dockerfile:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `3042` | HTTP port |
 | `PLT_DO_PORT` | `3043` | Port of the WebSocket listener between pods |
 | `PLT_METRICS_PORT` | `9090` | Metrics and probes |
-| `PLT_OBJECTS_WORKERS` | `2` | Threads of the `objects` application |
+| `PLT_WORKERS` | `2` | Threads of the `lavoratore-demo` application |
 | `PLT_INSTANCE_ID` | pod name (set by desk) | Member ID |
 | `PLT_POD_IP` | `hostname -i` (set by the entrypoint) | Address other pods connect to |
 | `PLT_DO_VALKEY_URL` | the cluster Valkey | Coordinator registry |
@@ -278,6 +374,9 @@ Environment variables read by `watt.json` and `services/objects/watt.json`, with
 | `PLT_DO_REPLICA_URL` | the cluster Postgres | Replica of the object databases |
 | `PLT_DO_SECRET` | `lavoratore-demo-secret` | Signs object IDs and authenticates pods |
 | `PLT_DO_STORAGE_PATH` | `/tmp/durable-objects` | Local cache of the object databases |
+| `PLT_AGENT_PROVIDER` | `faux` | Model provider of `AgentSession`: `faux`, or a pi-ai provider such as `anthropic`, `openai`, `vercel-ai-gateway`, `openrouter`, `google` |
+| `PLT_AGENT_MODEL` | `claude-sonnet-5-5`, `gpt-6-sol`, `anthropic/claude-sonnet-5.5` | Model ID; required for providers without a default |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `AI_GATEWAY_API_KEY`, ... | unset | The key the provider reads, passed at deploy time with `--envfile` |
 
 ## Development
 

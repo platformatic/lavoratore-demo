@@ -4,3 +4,10 @@ node_modules
 .lavoratore
 **/.lavoratore
 *.log
+docs
+README.md
+TASKS.md
+LICENSE
+eslint.config.js
+.gitignore
+.env

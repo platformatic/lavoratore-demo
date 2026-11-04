@@ -4,12 +4,12 @@
     "hostname": "0.0.0.0",
     "port": "{PORT}"
   },
-  "entrypoint": "objects",
+  "entrypoint": "lavoratore-demo",
   "applications": [
     {
-      "id": "objects",
-      "path": "./services/objects",
-      "workers": "{PLT_OBJECTS_WORKERS}"
+      "id": "lavoratore-demo",
+      "path": "./services/lavoratore-demo",
+      "workers": "{PLT_WORKERS}"
     },
     {
       "id": "lavoratore-caposquadra",

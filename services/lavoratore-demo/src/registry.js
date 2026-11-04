@@ -2,7 +2,7 @@
 // @platformatic/coordinator and lavoratore under "<keyPrefix>:<application>:".
 import { Redis } from 'iovalkey'
 
-const prefix = `${process.env.PLT_DO_KEY_PREFIX ?? 'lavoratore-demo'}:objects`
+const prefix = `${process.env.PLT_DO_KEY_PREFIX ?? 'lavoratore-demo'}:lavoratore-demo`
 
 let redis = null
 
