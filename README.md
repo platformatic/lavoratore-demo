@@ -9,6 +9,8 @@ receive any request, and forwards calls to the pod owning each object over a Cap
 Ownership is stored in Valkey by `@platformatic/coordinator`, and every object database is replicated to Postgres,
 so when a pod dies its objects move to another pod with their data.
 
+To run the demo step by step, from an empty machine to the agent, see [DEMO.md](DEMO.md).
+
 ```mermaid
 flowchart TB
     Client([Browser or curl])
@@ -94,9 +96,8 @@ agent has one tool, `increment_counter`, which calls a `Counter` object, usually
 
 ## Prerequisites
 
-- The `desk` CLI, with `ICC_REPO` and `MACHINIST_REPO` in its `.env`. The `development` profile also needs the five
-  `PLT_NOTIFICATIONS_*` variables of desk's `.env.sample`, with valid values even though delivery is disabled;
-  without them ICC crash loops on an invalid recipient.
+- The `desk` CLI, with the `.env` variables of its `development` profile (`ICC_REPO`, `MACHINIST_REPO`,
+  `WORKFLOW_REPO`, the GitHub OAuth login); see [DEMO.md](DEMO.md#1-set-up-the-cluster).
 - Docker, k3d, kubectl and Helm (`desk doctor`).
 - `/etc/hosts` entries for `icc.plt` and `svcs.gw.plt` (see the desk README).
 - `npm login` with an account of the `@platformatic` organization. `desk deploy` passes `~/.npmrc` to the image
@@ -119,8 +120,8 @@ desk cluster up --profile development
 desk deploy --profile development --dir . --hostname lavoratore-demo.plt --no-skew --min-replicas 3 --max-replicas 6
 ```
 
-Run `desk deploy` from the repository root. It deploys to the cluster of the profile, through the
-`k3d-plt-development` kube context, never to the current context of your kubeconfig.
+Run `desk deploy` from the repository root. It deploys to your current kube context: check that
+`kubectl config current-context` prints `k3d-plt-development` first.
 
 The dashboard is at `https://lavoratore-demo.plt/` (self-signed certificate), and the application is listed in ICC
 at `https://icc.plt`. Without `--hostname` the application is served at `https://svcs.gw.plt/lavoratore-demo/`.
