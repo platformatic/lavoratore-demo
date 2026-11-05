@@ -24,7 +24,7 @@
     "wattpm": "^3.75.1"
   },
   "devDependencies": {
-    "eslint": "9",
+    "eslint": "10",
     "neostandard": "^0.14.0"
   },
   "workspaces": [
