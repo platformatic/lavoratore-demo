@@ -1,5 +1,5 @@
-import { namespaceKeyId } from '@platformatic/lavoratore/lib/durable/ids.js'
 import { DurableObject } from 'cloudflare:workers'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { threadId } from 'node:worker_threads'
 import { AgentSession } from './agent.js'
@@ -17,7 +17,12 @@ const favicon = readFileSync(new URL('./favicon.svg', import.meta.url))
 // The ID of this Watt application, part of every object ID and Valkey key
 const application = 'lavoratore-demo'
 
-// Namespace key of each class, to name the objects listed from Valkey
+// Namespace key of each class, to name the objects listed from Valkey. lavoratore does not export it, so this is
+// its definition: the first 16 hex digits of the SHA-256 of "<application>/<class name>"
+function namespaceKeyId (application, className) {
+  return createHash('sha256').update(`${application}/${className}`).digest('hex').slice(0, 16)
+}
+
 const namespaces = new Map(['Counter', 'Room', 'Alarmed', 'AgentSession'].map(className => [namespaceKeyId(application, className), className]))
 
 // Where the object runs: one instance per ID, on one thread of one pod

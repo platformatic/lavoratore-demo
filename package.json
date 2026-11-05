@@ -16,9 +16,9 @@
     "@earendil-works/pi-ai": "1.5.0",
     "@earendil-works/pi-durable": "1.5.0",
     "@earendil-works/pi-schema": "1.5.0",
-    "@platformatic/lavoratore": "^0.2.0",
-    "@platformatic/lavoratore-caposquadra": "^0.2.0",
-    "@platformatic/lavoratore-replication": "^0.2.0",
+    "@platformatic/lavoratore": "^0.3.0",
+    "@platformatic/lavoratore-caposquadra": "^0.3.0",
+    "@platformatic/lavoratore-replication": "^0.3.0",
     "@platformatic/runtime": "^3.75.1",
     "iovalkey": "^0.4.0",
     "wattpm": "^3.75.1"

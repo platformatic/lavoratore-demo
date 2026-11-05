@@ -5,6 +5,8 @@ the date when an item is done.
 
 ## Done
 
+- 2026-11-05: demo on lavoratore 0.3.0. Its `exports` map hides `lib/durable/ids.js`, so `namespaceKeyId` is
+  defined in `index.js`; schema URLs moved to 0.3.0. Counters across pods and an agent tool call verified.
 - 2026-11-04: agent: `remind_me` tool (durable reminder delivered to the conversation, verified across a SIGKILL
   and restart) replaces the Sleep row; prompt is a text area, Enter sends; a conversation follows the pod's model.
 - 2026-11-04: desk#100 merged: unset profile variables become empty values, desk uses helm 4.5.0.
