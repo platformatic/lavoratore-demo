@@ -51,7 +51,7 @@ Each pod is a Watt instance with three applications:
 
 | Application | Package | Role |
 | --- | --- | --- |
-| `lavoratore-demo` | `@platformatic/lavoratore` | The Worker: `Counter`, `Room`, `Alarmed` and `AgentSession` Durable Objects, plus the HTTP API |
+| `lavoratore-demo` | `@platformatic/lavoratore` | The Worker: `Counter`, `Room`, `Alarmed`, `AgentSession`, `Chat` and `JobLog` Durable Objects, the `jobs` queue and its consumer, plus the HTTP API |
 | `lavoratore-caposquadra` | `@platformatic/lavoratore-caposquadra` | Refreshes the member record and delivers alarms |
 | `lavoratore-replication` | `@platformatic/lavoratore-replication` | Streams the object databases to Postgres |
 
@@ -70,7 +70,7 @@ lavoratore-demo/
 │   │   ├── watt.json           # Durable Objects placement, storage and replication
 │   │   ├── wrangler.jsonc      # bindings and migrations
 │   │   └── src/
-│   │       ├── index.js        # the classes and the HTTP API
+│   │       ├── index.js        # the classes, the queue consumer and the HTTP API
 │   │       ├── agent.js        # AgentSession: a pi-durable agent harness in a Durable Object
 │   │       ├── registry.js     # members and objects read from Valkey, for the dashboard
 │   │       ├── dashboard.html
@@ -93,6 +93,16 @@ script, so the demo needs no API key; set `PLT_AGENT_PROVIDER` to a pi-ai provid
 agent has two tools: `increment_counter`, which calls a `Counter` object, usually on another pod, and `remind_me`,
 which schedules a durable reminder that comes back to the conversation as a new message. See
 [docs/pi-durable-agent.md](docs/pi-durable-agent.md).
+
+`Chat` is a chat room on WebSockets with the
+[Hibernation API](https://developers.cloudflare.com/durable-objects/best-practices/websockets/#websocket-hibernation-api):
+users connect through any pod, and their messages travel to the pod owning the room. After the 60 seconds idle
+timeout the room is evicted while the WebSockets stay open, and the next message activates it again.
+
+The `jobs` [queue](https://developers.cloudflare.com/queues/) is stored by an internal Durable Object of
+lavoratore, so it is placed, replicated and moved like the other objects; no broker is involved. Its consumer, the
+`queue` handler of the Worker, runs on the pod owning the queue, and logs every delivery in the `JobLog` object.
+Failing jobs are retried twice, then move to the `jobs-dlq` dead letter queue.
 
 ## Prerequisites
 
@@ -136,7 +146,8 @@ and keep owning objects, with their own code and configuration, so calls to thos
 The page at `/` is static HTML served by the Worker. It polls the members and the placed objects from Valkey
 every two seconds, and runs the actions below from the browser, showing for every call the pod which received it
 and the pod and worker thread which ran the object. The Agent panel sends prompts to an `AgentSession` and shows
-its transcript; while an answer is pending, the panel shows that it is waiting for the model. Use the page while
+its transcript; while an answer is pending, the panel shows that it is waiting for the model. The Chat panel joins
+a `Chat` room over a WebSocket, and the Jobs panel sends jobs to the queue and shows what its consumer did. Use the page while
 you scale the deployment from ICC or `kubectl`, or kill the owner of an object, to watch the objects move.
 
 ## API
@@ -161,6 +172,11 @@ and activation running the object in the body.
 | `GET /agent/:name/state` | Running or idle, the earliest sleep, the stored alarm, the model |
 | `GET /agent/:name/script?responses=a,b,hang,tool:alpha,remind:30:text` | Scripts the faux model: a text answers, `tool:<counter>` increments a counter, `remind:<seconds>:<text>` schedules a reminder, `hang` waits until the pod dies |
 | `GET /agent/:name/task?id=20` | The state of a task |
+| `GET /chat/:name/connect?user=alice` | WebSocket: joins a `Chat` room. Every event is JSON with the user, the pod the user connected through (`via`) and the room's pod, thread and activation number; `ping` is answered `pong` |
+| `GET /chat/:name/status` | The users connected and the activation number of a room |
+| `GET /jobs/send?count=20&fail=0&work=500` | Sends `count` jobs (at most 100) to the `jobs` queue, each taking `work` ms; the first `fail` always fail |
+| `GET /jobs/log` | Jobs sent, done, retried, dead and delivered twice, per pod, and the last 50 deliveries |
+| `GET /jobs/clear` | Clears the job log |
 
 ## Tests
 
@@ -320,6 +336,42 @@ storage, woken by the object's alarm, so it arrives also after an eviction or th
   ```
 - **Expected**: the transcript ends with `Reminder (set ..., fired on <pod>): check alpha` and the answer to it,
   delivered once.
+
+### 11. WebSockets and hibernation
+
+A `Chat` room relays the messages of users connected to different pods, and hibernates while they are idle.
+
+- **Dashboard**: open the page in two tabs and click **Connect** in the Chat panel of both. Each message shows the
+  pod the user connected through and the pod running the room. Wait more than 60 seconds, then send a message: the
+  activation number goes up by one. Then delete the pod owning the room: both tabs reconnect, to the room on its
+  new pod.
+- **Node.js** (22 or later has `WebSocket`):
+  ```sh
+  NODE_TLS_REJECT_UNAUTHORIZED=0 node -e "
+    const ws = new WebSocket('wss://lavoratore-demo.plt/chat/lobby/connect?user=cli')
+    ws.onmessage = ({ data }) => console.log(data)
+    ws.onopen = () => { ws.send('hello'); setTimeout(() => ws.send('ping'), 500); setTimeout(() => ws.close(), 1500) }"
+  curl -sk $BASE/chat/lobby/status | jq '{users, activations, member}'
+  ```
+- **Expected**: the `join` and the message come back with `via` and `room.member`, often two different pods, and
+  `ping` is answered `pong` without activating the room. After 60 idle seconds the next message carries
+  `activation` incremented.
+
+### 12. Queues
+
+The `jobs` queue lives in a Durable Object: its messages survive the loss of the pod consuming them.
+
+- **Dashboard**: in the Jobs panel, send 40 jobs of 500 ms, then delete the pod shown in "Ran on" while they run.
+  Send a few failing jobs to see them retried and moved to the dead letter queue.
+- **curl**:
+  ```sh
+  curl -sk $BASE/jobs/clear >/dev/null
+  curl -sk "$BASE/jobs/send?count=20&fail=2&work=200" | jq .
+  sleep 15; curl -sk $BASE/jobs/log | jq '{summary, byMember}'
+  ```
+- **Expected**: 18 jobs `done`, the 2 failing jobs retried twice each and then `dead`. With a pod deleted mid-run,
+  all the jobs are still done, on another pod for the rest; the batch in flight may be delivered again, counted as
+  `duplicates`: delivery is at least once.
 
 ## Using a real model
 

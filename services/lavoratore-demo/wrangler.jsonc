@@ -7,11 +7,29 @@
       { "name": "COUNTER", "class_name": "Counter" },
       { "name": "ROOM", "class_name": "Room" },
       { "name": "ALARM", "class_name": "Alarmed" },
-      { "name": "SESSIONS", "class_name": "AgentSession" }
+      { "name": "SESSIONS", "class_name": "AgentSession" },
+      { "name": "CHAT", "class_name": "Chat" },
+      { "name": "JOB_LOG", "class_name": "JobLog" }
+    ]
+  },
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "jobs" }],
+    "consumers": [
+      {
+        "queue": "jobs",
+        "max_batch_size": 5,
+        "max_batch_timeout": 1,
+        "max_retries": 2,
+        "retry_delay": 2,
+        "max_concurrency": 1,
+        "dead_letter_queue": "jobs-dlq"
+      },
+      { "queue": "jobs-dlq", "max_batch_size": 10, "max_batch_timeout": 1 }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Counter", "Room", "Alarmed"] },
-    { "tag": "v2", "new_sqlite_classes": ["AgentSession"] }
+    { "tag": "v2", "new_sqlite_classes": ["AgentSession"] },
+    { "tag": "v3", "new_sqlite_classes": ["Chat", "JobLog"] }
   ]
 }

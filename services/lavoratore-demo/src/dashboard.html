@@ -62,6 +62,12 @@
   .entry.pi-assistant { border-color: var(--ok); }
   .entry.pi-tool-result { border-color: var(--p3); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
   .entry small { color: var(--muted); display: block; font-size: 11px; }
+  .entry.chat-join, .entry.chat-leave { border-color: var(--line); color: var(--muted); }
+  .entry.chat-message { border-color: var(--accent); }
+  .entry.chat-system { border-color: var(--p3); color: var(--muted); font-style: italic; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chip { border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 6px; padding: 2px 8px; font-size: 12.5px; }
+  .outcome-done { color: var(--ok); } .outcome-retry { color: var(--p3); } .outcome-dead { color: var(--bad); }
   .entry.pending { border-color: var(--muted); color: var(--muted); font-style: italic; animation: pulse 1.2s ease-in-out infinite; }
   button.busy { opacity: .7; cursor: progress; }
   .spinner { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; margin-right: 6px; }
@@ -161,6 +167,58 @@
     <div id="agentTranscript" class="transcript"><span class="muted">No conversation yet. Submit a message.</span></div>
   </section>
 
+  <section>
+    <h2>Chat <span class="muted">WebSockets with hibernation, in a <code>Chat</code> Durable Object</span></h2>
+    <div class="row">
+      <label>Room</label>
+      <input id="chatRoom" value="lobby">
+      <input id="chatUser" class="small" title="Your name">
+      <button id="chatConnect">Connect</button>
+      <button class="secondary" id="chatDisconnect" disabled>Disconnect</button>
+      <button class="secondary" data-call="chat/{chatRoom}/status">Status</button>
+    </div>
+    <div class="row">
+      <label>Message</label>
+      <input id="chatText" style="width:280px" placeholder="Connect first" disabled>
+      <button id="chatSend" disabled>Send</button>
+    </div>
+    <p id="chatStatus" class="muted">Not connected.</p>
+    <p class="note">Open this page in a second tab and connect both: the tabs usually reach different pods, and the room,
+      on the pod owning it, relays the messages. After 60 seconds without messages the room is evicted while the
+      WebSockets stay open (it hibernates), and the next message activates it again: its activation number goes up.
+      Keepalive pings get their <code>pong</code> without waking it. When the owner pod dies, the WebSockets close and
+      reconnect to the room on its new pod.</p>
+    <div id="chatLog" class="transcript"><span class="muted">No messages yet.</span></div>
+  </section>
+
+  <section>
+    <h2>Jobs <span class="muted">a Queue stored in a Durable Object, consumed in batches</span></h2>
+    <div class="row">
+      <label>Send</label>
+      <input id="jobsCount" class="small" type="number" min="1" max="100" value="30">
+      <span>jobs,</span>
+      <input id="jobsFail" class="small" type="number" min="0" value="0">
+      <span>failing, of</span>
+      <input id="jobsWork" class="small" type="number" min="0" max="10000" value="500">
+      <span>ms each</span>
+      <button id="jobsSend">Send</button>
+      <button class="secondary" id="jobsClear">Clear</button>
+    </div>
+    <p id="jobsSummary" class="muted">Send some jobs.</p>
+    <div id="jobsByMember" class="chips"></div>
+    <div class="log" style="max-height:240px">
+      <table>
+        <thead><tr><th>Job</th><th>Attempt</th><th>Outcome</th><th>Ran on</th><th>Thread</th><th>Time</th></tr></thead>
+        <tbody id="jobsLog"></tbody>
+      </table>
+    </div>
+    <p class="note">The <code>jobs</code> queue lives in its own Durable Object (class <code>Queue</code> in the Objects
+      table): messages are stored in its SQLite database, replicated to Postgres, and its consumer runs on the pod owning
+      it, 5 messages per batch. A failing job is retried twice, 2 seconds apart, then moves to the <code>jobs-dlq</code>
+      dead letter queue. Delete the owner pod while jobs are running: the queue moves to another pod and no job is lost;
+      the batch in flight is delivered again (delivery is at least once), which shows as duplicates.</p>
+  </section>
+
   <section class="wide">
     <h2>Calls</h2>
     <div class="log">
@@ -218,6 +276,7 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
       document.getElementById('members').innerHTML = `<span class="bad">${err.message}</span>`
     }
     refreshAgent()
+    refreshJobs()
   }
 
   // The agent panel follows the session name: transcript and state, only when the object was already created
@@ -272,6 +331,9 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
   }
 
   function summary (body) {
+    if (body.sent !== undefined) return `sent ${body.sent} jobs, ${body.failing} failing`
+    if (body.summary) return `${body.summary.done}/${body.summary.sent} jobs done`
+    if (body.users) return `${body.users.length} connected, activation ${body.activations}`
     if (body.answer !== undefined) return `answer: ${body.answer}`
     if (body.submission !== undefined) return `submission ${body.submission} ${body.status ?? 'admitted'}`
     if (body.entries) return `${body.entries.length} entries`
@@ -396,6 +458,114 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
     const stamp = Date.now().toString(36).slice(-4)
     for (const n of ['a', 'b', 'c', 'd', 'e', 'f']) await call(`counter/${n}-${stamp}/increment`)
   }))
+
+  // Jobs: the log of the consumer, polled once jobs were sent from this browser
+  let jobsUsed = localStorage.getItem('lavoratore-demo-jobs') === '1'
+
+  async function refreshJobs () {
+    if (!jobsUsed) return
+    try {
+      const { body } = await api('jobs/log')
+      const s = body.summary
+      document.getElementById('jobsSummary').innerHTML = `<b>${s.done}</b> of ${s.sent} jobs done · ${s.retries} retries · <span class="${s.dead ? 'bad' : ''}">${s.dead} dead</span> · ${s.duplicates} duplicates`
+      document.getElementById('jobsByMember').innerHTML = body.byMember.map(m => `<span class="chip" style="--c:${color(m.member)}">${podSpan(m.member)} ${m.count}</span>`).join('')
+      document.getElementById('jobsLog').innerHTML = body.deliveries.map(d => `<tr><td>${d.job}</td><td>${d.attempt}</td><td class="outcome-${d.outcome}">${d.outcome}</td><td>${podSpan(d.member)}</td><td>${d.thread}</td><td>${new Date(d.at).toLocaleTimeString()}</td></tr>`).join('')
+    } catch (err) {
+      document.getElementById('jobsSummary').innerHTML = `<span class="bad">${err.message}</span>`
+    }
+  }
+
+  document.getElementById('jobsSend').addEventListener('click', event => busy(event.currentTarget, async () => {
+    jobsUsed = true
+    localStorage.setItem('lavoratore-demo-jobs', '1')
+    await call(fill('jobs/send?count={jobsCount}&fail={jobsFail}&work={jobsWork}'))
+  }))
+
+  document.getElementById('jobsClear').addEventListener('click', event => busy(event.currentTarget, async () => {
+    await call('jobs/clear')
+  }))
+
+  // Chat: one WebSocket per tab, through whichever pod the gateway picks
+  const chatUser = document.getElementById('chatUser')
+  chatUser.value = sessionStorage.getItem('lavoratore-demo-user') ?? `user-${Math.random().toString(36).slice(2, 6)}`
+  let socket = null
+  let pinger = null
+  let leaving = false
+  let via = null
+
+  function chatLine (kind, html) {
+    const box = document.getElementById('chatLog')
+    if (box.querySelector('.muted:only-child')) box.innerHTML = ''
+    box.insertAdjacentHTML('beforeend', `<div class="entry chat-${kind}">${html}</div>`)
+    while (box.children.length > 100) box.firstChild.remove()
+    box.scrollTop = box.scrollHeight
+  }
+
+  function chatEnabled (connected) {
+    document.getElementById('chatConnect').disabled = connected
+    document.getElementById('chatDisconnect').disabled = !connected
+    document.getElementById('chatText').disabled = !connected
+    document.getElementById('chatSend').disabled = !connected
+    document.getElementById('chatText').placeholder = connected ? 'Message' : 'Connect first'
+  }
+
+  function chatStatus (room) {
+    document.getElementById('chatStatus').innerHTML = `Connected as <b>${escape(chatUser.value)}</b> through ${podSpan(via)}` +
+      (room ? ` · room on ${podSpan(room.member)}, thread ${room.thread}, activation ${room.activation}` : '')
+  }
+
+  function chatConnect () {
+    const room = document.getElementById('chatRoom').value || 'lobby'
+    const user = chatUser.value || 'anonymous'
+    sessionStorage.setItem('lavoratore-demo-user', user)
+    leaving = false
+    via = null
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${base}/chat/${encodeURIComponent(room)}/connect?user=${encodeURIComponent(user)}`
+    socket = new WebSocket(url)
+    document.getElementById('chatStatus').innerHTML = '<span class="spinner"></span>connecting'
+
+    socket.addEventListener('open', () => {
+      chatEnabled(true)
+      pinger = setInterval(() => socket?.readyState === WebSocket.OPEN && socket.send('ping'), 30000)
+    })
+
+    socket.addEventListener('message', ({ data }) => {
+      if (data === 'pong') return
+      const event = JSON.parse(data)
+      if (event.type === 'join' && event.user === user && !via) via = event.via
+      chatStatus(event.room)
+      const where = `<small>${new Date(event.at).toLocaleTimeString()} · through ${podSpan(event.via)} · room on ${podSpan(event.room.member)}, activation ${event.room.activation}</small>`
+      if (event.type === 'message') chatLine('message', `${where}<b>${escape(event.user)}</b>: ${escape(event.text)}`)
+      else chatLine(event.type, `${where}${escape(event.user)} ${event.type === 'join' ? 'joined' : 'left'}`)
+    })
+
+    socket.addEventListener('close', ({ code, reason }) => {
+      clearInterval(pinger)
+      socket = null
+      chatEnabled(false)
+      if (leaving) {
+        document.getElementById('chatStatus').textContent = 'Not connected.'
+        return
+      }
+      // 1012: the room moved, as its owner went away; 1006: the pod holding the connection went away
+      chatLine('system', `Disconnected (code ${code}${reason ? `, ${escape(reason)}` : ''}), reconnecting...`)
+      document.getElementById('chatStatus').innerHTML = '<span class="spinner"></span>reconnecting'
+      setTimeout(() => { if (!socket && !leaving) chatConnect() }, 2000)
+    })
+  }
+
+  document.getElementById('chatConnect').addEventListener('click', chatConnect)
+  document.getElementById('chatDisconnect').addEventListener('click', () => {
+    leaving = true
+    socket?.close(1000, 'bye')
+  })
+  document.getElementById('chatSend').addEventListener('click', () => {
+    const input = document.getElementById('chatText')
+    if (!socket || !input.value.trim()) return
+    socket.send(input.value)
+    input.value = ''
+    input.focus()
+  })
 
   refresh()
   setInterval(refresh, 2000)

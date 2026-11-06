@@ -1,7 +1,7 @@
 # Running the demo
 
-How to start a local cluster, deploy the demo, and run its two scenarios: Durable Objects placed across pods, and an
-AI agent running inside a Durable Object with pi-durable. For what the demo is and how it works, see the
+How to start a local cluster, deploy the demo, and run its scenarios: Durable Objects placed across pods, an AI
+agent running inside a Durable Object with pi-durable, a chat room on hibernating WebSockets, and a queue. For what the demo is and how it works, see the
 [README](README.md).
 
 ## 1. Set up the cluster
@@ -79,7 +79,7 @@ the object.
    ```
    After about 15 seconds the old pod shows as dead. Click **Read** on `alpha`: the counter continues from its last
    value on another pod, restored from Postgres. A call made before the member record expires fails with
-   `PLT_LAVORATORE_DO_UNAVAILABLE`; click again a few seconds later.
+   `Cannot connect to the member ...`, and can take tens of seconds to fail; click again a few seconds later.
 6. **Scaling.** Scale from ICC, or:
    ```sh
    kubectl --context k3d-plt-development -n platformatic scale deploy/lavoratore-demo --replicas=5
@@ -133,6 +133,31 @@ desk deploy --profile development --dir . --hostname lavoratore-demo.plt --no-sk
 For Anthropic directly use `PLT_AGENT_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`, for OpenAI `openai` with
 `OPENAI_API_KEY`. With a real model, ask for example "increment the counter alpha twice" to see the tool calls. The
 script only drives the faux model; to show the failover, delete the owner pod while a long answer is being written.
+
+## 5. WebSockets demo
+
+The Chat panel joins a `Chat` room, a Durable Object which accepts WebSockets with the
+[Hibernation API](https://developers.cloudflare.com/durable-objects/best-practices/websockets/#websocket-hibernation-api).
+
+1. **Across pods.** Open the dashboard in a second tab, and click **Connect** in both. Send messages: each shows the
+   pod the user connected through and the pod running the room, often different ones.
+2. **Hibernation.** Wait more than 60 seconds without writing. The room is evicted, as its idle timeout expired,
+   while both WebSockets stay open. Send a message: it arrives, and the room's activation number goes up by one.
+   The keepalive pings sent by the page every 30 seconds are answered without waking the room.
+3. **Failover.** Delete the pod running the room. The WebSockets close, the tabs reconnect after a few seconds,
+   and the room continues on another pod, with a new activation.
+
+## 6. Queues demo
+
+The Jobs panel sends jobs to the `jobs` queue. The queue is stored in a Durable Object, shown as `Queue` in the
+Objects table, and its consumer runs on the pod owning it, 5 jobs per batch.
+
+1. **Consume.** Send 30 jobs of 500 ms: the deliveries table fills, all on the pod running the queue.
+2. **Retries and dead letters.** Send 10 jobs with 2 failing: the failing ones are retried twice, 2 seconds apart,
+   then go to the `jobs-dlq` dead letter queue, whose consumer marks them `dead`.
+3. **Failover.** Send 40 jobs of 500 ms and delete the pod shown in "Ran on" while they run. The remaining jobs run
+   on another pod and all 40 end `done`. The batch in flight may run twice, counted as duplicates: delivery is at
+   least once.
 
 ## Cleaning up
 
