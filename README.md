@@ -425,12 +425,16 @@ docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgre
 
 npm install
 cp .env.sample .env   # the defaults match the two containers above
+npx wattpm lavoratore-demo:durable-objects:apply   # once, and again when the exports change
 
 PLT_INSTANCE_ID=local-1 PORT=3042 PLT_DO_PORT=3043 PLT_METRICS_PORT=9090 PLT_DO_STORAGE_PATH=/tmp/do-1 npx wattpm start
 PLT_INSTANCE_ID=local-2 PORT=3052 PLT_DO_PORT=3053 PLT_METRICS_PORT=9091 PLT_DO_STORAGE_PATH=/tmp/do-2 npx wattpm start
 ```
 
-Then open `http://127.0.0.1:3042/` or `http://127.0.0.1:3052/`: both show the same members and objects.
+Then open `http://127.0.0.1:3042/` or `http://127.0.0.1:3052/`: both show the same members and objects. The apply
+command is needed locally too, since the `coordinator` placement only allows `apply: command` (see
+[Durable Object classes](#durable-object-classes)); instances started before it answer
+`PLT_LAVORATORE_DO_UNAVAILABLE` until it runs.
 
 ## Configuration
 
