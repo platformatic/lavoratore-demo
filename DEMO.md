@@ -49,6 +49,17 @@ desk deploy --profile development --dir . --hostname lavoratore-demo.plt --no-sk
   kubectl config current-context   # must print k3d-plt-development
   ```
 
+The first deploy, and every deploy which changes the `exports` of `wrangler.jsonc`, must be applied once: until
+then the pods serve none of the Durable Object classes. Run the command from the image desk built (see
+[Durable Object classes](README.md#durable-object-classes)):
+
+```sh
+IMAGE=$(kubectl --context k3d-plt-development -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \
+  --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].spec.template.spec.containers[0].image}')
+kubectl --context k3d-plt-development -n platformatic run do-apply --rm -i --restart=Never --image=$IMAGE \
+  --env=PLT_INSTANCE_ID=do-apply --command -- npx wattpm lavoratore-demo:durable-objects:apply
+```
+
 Check that the three pods are up and are members:
 
 ```sh

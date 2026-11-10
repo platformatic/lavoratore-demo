@@ -9,16 +9,19 @@
     {
       "id": "lavoratore-demo",
       "path": "./services/lavoratore-demo",
+      "config": "watt.json",
       "workers": "{PLT_WORKERS}"
     },
     {
       "id": "lavoratore-caposquadra",
       "path": "./services/caposquadra",
+      "config": "watt.json",
       "management": true
     },
     {
       "id": "lavoratore-replication",
-      "path": "./services/replication"
+      "path": "./services/replication",
+      "config": "watt.json"
     }
   ],
   "logger": {

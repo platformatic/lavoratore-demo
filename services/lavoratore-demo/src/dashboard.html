@@ -285,6 +285,9 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
     if (!agents.has(name)) return
     try {
       const [transcript, state] = await Promise.all([api(`agent/${encodeURIComponent(name)}/transcript`), api(`agent/${encodeURIComponent(name)}/state`)])
+      for (const res of [transcript, state]) {
+        if (res.status >= 400) throw new Error(res.body.message ?? `HTTP ${res.status}`)
+      }
       const wake = state.body.wake ?? {}
       const alarm = state.body.alarm ? new Date(state.body.alarm).toLocaleTimeString() : 'none'
       const running = wake.active
@@ -296,7 +299,7 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
         (running ? '<div class="entry pending">waiting for the model...</div>' : '')
       if (atBottom) box.scrollTop = box.scrollHeight
     } catch (err) {
-      document.getElementById('agentState').innerHTML = `<span class="bad">${err.message}</span>`
+      document.getElementById('agentState').innerHTML = `<span class="bad">${escape(err.message)}</span>`
     }
   }
 

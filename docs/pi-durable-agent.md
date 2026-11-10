@@ -57,7 +57,7 @@ export class AgentSession extends DurableObject {
 }
 ```
 
-Bound as `SESSIONS`, created by a `v2` migration with `new_sqlite_classes: ["AgentSession"]`.
+Bound as `SESSIONS`, and declared in the `exports` of `wrangler.jsonc` as `"AgentSession": { "type": "durable-object", "storage": "sqlite" }`.
 
 - **Model**: the `faux` provider of pi-ai by default, with scripted responses kept in the object's key-value
   storage as the test worker does. No API key, deterministic, free, and it can `hang` on purpose to simulate a model

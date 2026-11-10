@@ -68,7 +68,7 @@ lavoratore-demo/
 ├── services/
 │   ├── lavoratore-demo/        # the Worker
 │   │   ├── watt.json           # Durable Objects placement, storage and replication
-│   │   ├── wrangler.jsonc      # bindings and migrations
+│   │   ├── wrangler.jsonc      # bindings, queues and exports
 │   │   └── src/
 │   │       ├── index.js        # the classes, the queue consumer and the HTTP API
 │   │       ├── agent.js        # AgentSession: a pi-durable agent harness in a Durable Object
@@ -140,6 +140,26 @@ at `https://icc.plt`. Without `--hostname` the application is served at `https:/
 versioned workload and keeps the previous one running for a while. Those older pods stay members of the application
 and keep owning objects, with their own code and configuration, so calls to those objects run the old version. With
 `--no-skew` there is one `lavoratore-demo` workload, replaced in place by each deploy.
+
+### Durable Object classes
+
+The classes are declared in the `exports` map of `services/lavoratore-demo/wrangler.jsonc`, as on Cloudflare. A
+deployment which changes it (a class added, renamed with `"state": "renamed"` or deleted with `"state": "deleted"`)
+takes effect when `wattpm lavoratore-demo:durable-objects:apply` runs for it, once: until then its pods serve none
+of the classes, and older deployments can never undo its changes. Deployments which leave the exports as they are
+need no command. In production the command runs before the rollout, i.e. as a Kubernetes Job; here it is simpler
+to run it right after `desk deploy`, from the image desk built, and the running pods pick it up within ten seconds:
+
+```sh
+IMAGE=$(kubectl --context k3d-plt-development -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \
+  --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].spec.template.spec.containers[0].image}')
+kubectl --context k3d-plt-development -n platformatic run do-apply --rm -i --restart=Never --image=$IMAGE \
+  --env=PLT_INSTANCE_ID=do-apply --command -- npx wattpm lavoratore-demo:durable-objects:apply
+```
+
+The first deploy on a new cluster needs it too. `durable-objects:status` instead of `apply` shows the classes and
+what a configuration would change. The applications in `watt.json` set `config` explicitly: wattpm needs it to
+run the commands of an application.
 
 ## Dashboard
 

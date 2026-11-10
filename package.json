@@ -12,20 +12,20 @@
     "lint:fix": "eslint --fix"
   },
   "dependencies": {
-    "@earendil-works/chord": "1.5.0",
-    "@earendil-works/pi-ai": "1.5.0",
-    "@earendil-works/pi-durable": "1.5.0",
-    "@earendil-works/pi-schema": "1.5.0",
-    "@platformatic/lavoratore": "^0.3.0",
-    "@platformatic/lavoratore-caposquadra": "^0.3.0",
-    "@platformatic/lavoratore-replication": "^0.3.0",
-    "@platformatic/runtime": "^3.75.1",
+    "@earendil-works/chord": "1.5.2",
+    "@earendil-works/pi-ai": "1.5.2",
+    "@earendil-works/pi-durable": "1.5.2",
+    "@earendil-works/pi-schema": "1.5.2",
+    "@platformatic/lavoratore": "^0.4.0",
+    "@platformatic/lavoratore-caposquadra": "^0.4.0",
+    "@platformatic/lavoratore-replication": "^0.4.0",
+    "@platformatic/runtime": "^3.78.0",
     "iovalkey": "^0.4.0",
-    "wattpm": "^3.75.1"
+    "wattpm": "^3.78.0"
   },
   "devDependencies": {
-    "eslint": "9",
-    "neostandard": "^0.14.0"
+    "eslint": "10",
+    "neostandard": "^0.14.1"
   },
   "workspaces": [
     "services/*"

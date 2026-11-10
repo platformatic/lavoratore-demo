@@ -27,9 +27,12 @@
       { "queue": "jobs-dlq", "max_batch_size": 10, "max_batch_timeout": 1 }
     ]
   },
-  "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["Counter", "Room", "Alarmed"] },
-    { "tag": "v2", "new_sqlite_classes": ["AgentSession"] },
-    { "tag": "v3", "new_sqlite_classes": ["Chat", "JobLog"] }
-  ]
+  "exports": {
+    "Counter": { "type": "durable-object", "storage": "sqlite" },
+    "Room": { "type": "durable-object", "storage": "sqlite" },
+    "Alarmed": { "type": "durable-object", "storage": "sqlite" },
+    "AgentSession": { "type": "durable-object", "storage": "sqlite" },
+    "Chat": { "type": "durable-object", "storage": "sqlite" },
+    "JobLog": { "type": "durable-object", "storage": "sqlite" }
+  }
 }
