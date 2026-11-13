@@ -12,16 +12,25 @@
     "lint:fix": "eslint --fix"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.102",
+    "@ai-sdk/gateway": "^4.0.143",
+    "@ai-sdk/openai": "^4.0.115",
+    "@ai-sdk/provider": "^4.0.37",
+    "@cloudflare/computer": "0.11.1",
     "@earendil-works/chord": "1.5.2",
     "@earendil-works/pi-ai": "1.5.2",
     "@earendil-works/pi-durable": "1.5.2",
     "@earendil-works/pi-schema": "1.5.2",
-    "@platformatic/lavoratore": "^0.4.0",
-    "@platformatic/lavoratore-caposquadra": "^0.4.0",
-    "@platformatic/lavoratore-replication": "^0.4.0",
-    "@platformatic/runtime": "^3.78.0",
+    "@platformatic/lavoratore": "^0.5.0",
+    "@platformatic/lavoratore-caposquadra": "^0.5.0",
+    "@platformatic/lavoratore-replication": "^0.5.0",
+    "@platformatic/runtime": "^3.79.0",
+    "@platformatic/vfs": "^0.5.0",
+    "agents": "0.33.0",
+    "ai": "^7.0.170",
     "iovalkey": "^0.4.0",
-    "wattpm": "^3.78.0"
+    "wattpm": "^3.79.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "eslint": "10",

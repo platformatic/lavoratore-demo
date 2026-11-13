@@ -27,5 +27,6 @@ ENV PLT_DO_REPLICA_URL="postgres://postgres:postgres@postgres.default.svc.cluste
 ENV PLT_DO_SECRET="lavoratore-demo-secret"
 ENV PLT_DO_STORAGE_PATH="/tmp/durable-objects"
 ENV PLT_AGENT_PROVIDER=faux
+ENV PLT_CODER_PROVIDER=scripted
 
 CMD [ "watt-extra", "start" ]

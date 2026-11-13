@@ -69,6 +69,32 @@
   .chip { border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 6px; padding: 2px 8px; font-size: 12.5px; }
   .outcome-done { color: var(--ok); } .outcome-retry { color: var(--p3); } .outcome-dead { color: var(--bad); }
   .entry.pending { border-color: var(--muted); color: var(--muted); font-style: italic; animation: pulse 1.2s ease-in-out infinite; }
+  .entry.coder-prompt { border-color: var(--accent); }
+  .entry.coder-assistant { border-color: var(--ok); }
+  .entry.coder-tool { border-color: var(--p3); font-family: ui-monospace, monospace; font-size: 12px; }
+  .entry.coder-kernel, .entry.coder-model { color: var(--muted); }
+  .entry.coder-failed { border-color: var(--bad); }
+  .coder-chat { max-height: 480px; }
+  .coder-turn { border-left: 3px solid var(--ok); padding: 2px 8px 4px 10px; display: grid; gap: 6px; font-size: 13px; justify-items: start; }
+  .coder-turn-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; }
+  .coder-turn-head b { color: var(--text); }
+  .coder-card { border: 1px solid var(--line); border-radius: 8px; width: min(72ch, 100%); }
+  .coder-card summary { cursor: pointer; list-style: none; padding: 5px 10px; display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+  .coder-card summary::-webkit-details-marker { display: none; }
+  .coder-card summary code { font-weight: 600; }
+  .coder-card summary .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .coder-card .body { border-top: 1px solid var(--line); padding: 8px 10px; display: grid; gap: 6px; }
+  .coder-card .body small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .coder-card pre { max-height: 160px; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+  .coder-card.coder-reasoning summary { color: var(--muted); }
+  .coder-card.coder-reasoning p { margin: 0; white-space: pre-wrap; color: var(--muted); font-style: italic; font-size: 12.5px; }
+  .coder-output { white-space: pre-wrap; max-width: 80ch; }
+  .coder-tag { border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .coder-tag.live { color: var(--ok); border-color: var(--ok); }
+  .coder-tag.down { color: var(--bad); border-color: var(--bad); }
+  .chip.op-completed { border-left-color: var(--ok); }
+  .chip.op-running, .chip.op-queued { border-left-color: var(--accent); }
+  .chip.op-failed { border-left-color: var(--bad); }
   button.busy { opacity: .7; cursor: progress; }
   .spinner { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; margin-right: 6px; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -165,6 +191,41 @@
       arrives in the conversation even if the object was evicted, or its pod deleted, in the meantime. 90 seconds outlast
       the 60 seconds idle timeout. The agent's other tool, <code>increment_counter</code>, calls a Counter object.</p>
     <div id="agentTranscript" class="transcript"><span class="muted">No conversation yet. Submit a message.</span></div>
+  </section>
+
+  <section class="wide">
+    <h2>Coder <span class="muted">the Codex harness of the <a href="https://github.com/cloudflare/agents/tree/main/examples/next/harnesses/codex">Cloudflare Agents SDK</a> inside a <code>Coder</code> Durable Object</span></h2>
+    <div class="row">
+      <label>Session</label>
+      <input id="coderName" value="dev">
+      <span id="coderLive" class="coder-tag">not connected</span>
+      <span id="coderState" class="muted"></span>
+    </div>
+    <div class="prompt">
+      <textarea id="coderPrompt" rows="2" placeholder="Ask the coder. Enter sends, Shift+Enter adds a line.">Write hello to /codex/result.txt and read it back.</textarea>
+      <div class="prompt-actions">
+        <button id="coderSubmit" data-call="coder/{coderName}/submit?prompt={coderPrompt}&wait=60000">Submit</button>
+        <button class="secondary" data-call="coder/{coderName}/submit?prompt={coderPrompt}&crashAfter=increment_counter" title="The object aborts after the first increment_counter call settled and before the kernel consumed it; the next poll recovers it">Submit, crash after increment_counter</button>
+        <button class="secondary" data-call="coder/{coderName}/restart" title="Aborts the object; the next call activates it again from its storage">Restart the object</button>
+        <button class="secondary" data-call="coder/{coderName}/clear" title="Empties the storage of the object: operations, transcript, events and file">Clear the session</button>
+        <button class="secondary" id="coderNew" title="Switches to a session with a new name; the old one keeps its data">New session</button>
+        <span class="muted">Enter sends, Shift+Enter adds a line</span>
+      </div>
+    </div>
+    <div class="row" id="coderScriptRow" hidden>
+      <label>Script</label>
+      <input id="coderScript" value="think:The user wants a file written and then read back to check it.;write:/codex/result.txt:hello from codex,read:/codex/result.txt,Done: the file says hello" style="width:440px">
+      <button class="secondary" data-call="coder/{coderName}/script?responses={coderScript}">Set answers</button>
+      <span class="muted">one item per model round: <code>write:&lt;path&gt;:&lt;text&gt;</code>, <code>read:&lt;path&gt;</code>, <code>count:&lt;counter&gt;</code> calls a tool, <code>hang</code> never answers, anything else is the answer; <code>think:&lt;text&gt;;</code> before an item adds reasoning</span>
+    </div>
+    <p class="note">The turn loop is Cloudflare's Codex wasm kernel; every model and tool step lives in the object's SQLite
+      database, so a turn survives restarts, crashes and the loss of the pod. <code>increment_counter</code> calls a Counter
+      object on another pod. Live over the harness's WebSocket; open a tool call for its arguments and result.</p>
+    <div class="row"><label>Tools</label><div id="coderTools" class="chips" style="margin:0"><span class="muted">known once connected</span></div></div>
+    <div class="row"><label>Operations</label><div id="coderOperations" class="chips" style="margin:0"><span class="muted">None yet</span></div></div>
+    <div id="coderChat" class="transcript coder-chat"><span class="muted">No operation yet. Submit a prompt.</span></div>
+    <div class="row" style="margin-top:10px"><label>File</label><code>/codex/result.txt</code></div>
+    <pre id="coderFile" class="muted">not written yet</pre>
   </section>
 
   <section>
@@ -276,6 +337,7 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
       document.getElementById('members').innerHTML = `<span class="bad">${err.message}</span>`
     }
     refreshAgent()
+    refreshCoder()
     refreshJobs()
   }
 
@@ -304,10 +366,236 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
   }
 
   function escape (text) {
-    return String(text).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
+    return String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   }
 
   const agents = new Set(JSON.parse(localStorage.getItem('lavoratore-demo-agents') ?? '[]'))
+  const coders = new Set(JSON.parse(localStorage.getItem('lavoratore-demo-coders') ?? '[]'))
+
+  // The Coder panel is a live session over the harness's own WebSocket protocol, as in Cloudflare's example: the
+  // snapshot on connect, "subscribe" to replay and then tail the events of each operation, the transcript messages
+  // on demand for the tool cards. Only the owner and the activation come from the state route, polled with the rest.
+  const coder = { name: null, socket: null, status: 'closed', operations: [], events: new Map(), messages: new Map(), file: null, tools: null, subscribed: new Set(), open: new Set(), notes: [], restarting: false }
+
+  function coderActive (operation) {
+    return operation.status === 'queued' || operation.status === 'running'
+  }
+
+  function coderSend (message) {
+    if (coder.socket?.readyState === WebSocket.OPEN) coder.socket.send(JSON.stringify(message))
+  }
+
+  // Replays the events this browser does not have yet, then tails the operation
+  function coderSubscribe (operationId) {
+    if (coder.subscribed.has(operationId)) return
+    coder.subscribed.add(operationId)
+    coderSend({ type: 'subscribe', operationId, from: coder.events.get(operationId)?.length ?? 0 })
+  }
+
+  function coderConnect () {
+    const name = document.getElementById('coderName').value
+    if (!coders.has(name) || coder.socket) return
+    if (coder.name !== name) {
+      Object.assign(coder, { name, operations: [], events: new Map(), messages: new Map(), file: null, tools: null, open: new Set(), notes: [] })
+      renderCoder()
+    }
+    coder.subscribed = new Set()
+    coder.status = 'connecting'
+    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${base}/agents/coder/${encodeURIComponent(name)}`)
+    coder.socket = socket
+    renderCoderLive()
+
+    socket.addEventListener('open', () => {
+      coder.status = 'open'
+      // Transcript messages asked for while the previous connection was going away
+      for (const [id, message] of coder.messages) {
+        if (message === undefined) coderSend({ type: 'message', id, messageId: id })
+      }
+      renderCoderLive()
+    })
+
+    socket.addEventListener('message', ({ data }) => {
+      const message = JSON.parse(data)
+      switch (message.type) {
+        case 'snapshot': {
+          const { operations, file, tools } = message.snapshot
+          Object.assign(coder, { operations, file, tools })
+          if (coder.restarting) {
+            coder.restarting = false
+            coder.notes.push(`${new Date().toLocaleTimeString()} the object restarted: the session was reloaded from its storage, ${operations.length} operations`)
+          }
+          // Settled operations whose events are known are not replayed again
+          for (const operation of operations) {
+            if (coderActive(operation) || !coder.events.has(operation.operationId)) coderSubscribe(operation.operationId)
+          }
+          break
+        }
+        case 'operation': {
+          const index = coder.operations.findIndex(o => o.operationId === message.operation.operationId)
+          if (index === -1) coder.operations.push(message.operation)
+          else coder.operations[index] = message.operation
+          if (coderActive(message.operation)) coderSubscribe(message.operation.operationId)
+          break
+        }
+        case 'events': {
+          const known = coder.events.get(message.operationId) ?? []
+          const seen = new Set(known.map(e => e.seq))
+          coder.events.set(message.operationId, [...known, ...message.events.filter(e => !seen.has(e.seq))].sort((a, b) => a.seq - b.seq))
+          break
+        }
+        case 'stream_end':
+          // The operation settled: the snapshot has its final status and the file it may have written. Settled
+          // operations with their events known are not subscribed again, so this does not loop.
+          coder.subscribed.delete(message.operationId)
+          coderSend({ type: 'snapshot', id: crypto.randomUUID() })
+          break
+        case 'message':
+          coder.messages.set(message.id, message.message)
+          break
+        case 'error':
+          coder.notes.push(`${new Date().toLocaleTimeString()} error: ${message.message}`)
+          break
+      }
+      renderCoder()
+    })
+
+    socket.addEventListener('close', () => {
+      if (coder.socket !== socket) return
+      // 1006 when the object was aborted or its pod went away: the next connection replays from the storage
+      coder.socket = null
+      coder.status = 'closed'
+      renderCoderLive()
+      setTimeout(coderConnect, 1500)
+    })
+  }
+
+  document.getElementById('coderNew').addEventListener('click', () => {
+    const input = document.getElementById('coderName')
+    input.value = `s-${Math.random().toString(36).slice(2, 7)}`
+    input.dispatchEvent(new Event('change'))
+  })
+
+  // The session changes: the connection is closed, and the next poll connects to the new one
+  document.getElementById('coderName').addEventListener('change', () => {
+    if (coder.socket && coder.name !== document.getElementById('coderName').value) coder.socket.close(1000, 'switching session')
+    else coderConnect()
+  })
+
+  // Opening a tool card loads its arguments and result from the transcript, once
+  document.getElementById('coderChat').addEventListener('toggle', event => {
+    const details = event.target
+    if (!details.dataset?.key) return
+    if (details.open) coder.open.add(details.dataset.key)
+    else coder.open.delete(details.dataset.key)
+    if (!details.open) return
+    for (const id of (details.dataset.messages ?? '').split(' ').filter(Boolean)) {
+      if (coder.messages.has(id)) continue
+      coder.messages.set(id, undefined)
+      coderSend({ type: 'message', id, messageId: id })
+    }
+  }, true)
+
+  async function refreshCoder () {
+    coderConnect()
+    const name = document.getElementById('coderName').value
+    if (!coders.has(name)) return
+    try {
+      const state = await api(`coder/${encodeURIComponent(name)}/state`)
+      if (state.status >= 400) throw new Error(state.body.message ?? `HTTP ${state.status}`)
+      const running = coder.operations.some(coderActive)
+      const alarm = state.body.alarm ? new Date(state.body.alarm).toLocaleTimeString() : 'none'
+      document.getElementById('coderState').innerHTML = `${escape(state.body.modelId)} · owner ${podSpan(state.body.member)}, thread ${state.body.thread}, activation <code>${shortId(state.body.activation)}</code> · ${running ? '<span class="spinner"></span><span class="ok">running</span>' : 'idle'} · alarm ${alarm}`
+    } catch (err) {
+      document.getElementById('coderState').innerHTML = `<span class="bad">${escape(err.message)}</span>`
+    }
+  }
+
+  function renderCoderLive () {
+    const tag = document.getElementById('coderLive')
+    tag.textContent = { open: 'live', connecting: 'connecting', closed: coder.name ? 'reconnecting' : 'not connected' }[coder.status]
+    tag.className = `coder-tag ${coder.status === 'open' ? 'live' : coder.status === 'closed' && coder.name ? 'down' : ''}`
+  }
+
+  function renderCoder () {
+    renderCoderLive()
+    if (coder.tools) {
+      document.getElementById('coderTools').innerHTML = coder.tools.map(t => `<span class="chip" title="${escape(t.description)}"><code>${escape(t.name)}</code></span>`).join('')
+    }
+    document.getElementById('coderOperations').innerHTML = coder.operations.map(o => `<span class="chip op-${o.status}" title="${escape(o.prompt)}"><code>${escape(o.operationId)}</code> ${o.status}, ${o.transitions} transitions, kernel ${(o.kernelMs ?? 0).toFixed(1)} ms</span>`).join('') || '<span class="muted">None yet</span>'
+    const box = document.getElementById('coderChat')
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40
+    box.innerHTML = (coder.operations.map(renderCoderTurn).join('') || '<span class="muted">No operation yet. Submit a prompt.</span>') +
+      coder.notes.map(note => `<div class="entry coder-kernel"><small>kernel</small>${escape(note)}</div>`).join('')
+    if (atBottom) box.scrollTop = box.scrollHeight
+    if (coder.file) {
+      document.getElementById('coderFile').textContent = coder.file.found ? coder.file.content : 'not written yet'
+      document.getElementById('coderFile').className = coder.file.found ? '' : 'muted'
+    }
+  }
+
+  // One operation as a chat turn: the prompt, then what Codex did with it, from the kernel events
+  function renderCoderTurn (operation) {
+    const events = coder.events.get(operation.operationId) ?? []
+    const running = coderActive(operation)
+    const reasoning = events.filter(e => e.type === 'reasoning_delta').map(e => e.delta).join('')
+    const rounds = events.filter(e => e.type === 'model_requested').length
+    const output = operation.output ?? events.filter(e => e.type === 'assistant_delta').map(e => e.delta).join('')
+    const failure = events.findLast(e => e.type === 'turn_failed')
+    const status = running
+      ? '<span class="ok"><span class="spinner"></span>working</span>'
+      : operation.status === 'completed' ? '<span class="ok">turn completed</span>' : `<span class="bad">turn ${escape(operation.status)}</span>`
+    const reasoningKey = `${operation.operationId}:reasoning`
+    return `<div class="entry coder-prompt"><small>${escape(operation.operationId)} · prompt${operation.startedAt ? ` · ${new Date(operation.startedAt).toLocaleTimeString()}` : ''}</small>${escape(operation.prompt)}</div>` +
+      '<div class="coder-turn">' +
+      `<div class="coder-turn-head"><b>Codex</b> ${status} · ${rounds} model round${rounds === 1 ? '' : 's'} · ${operation.transitions} transitions · kernel ${(operation.kernelMs ?? 0).toFixed(1)} ms</div>` +
+      (running && events.length === 0 ? '<div class="muted"><span class="spinner"></span>waking the durable operation</div>' : '') +
+      (reasoning ? `<details class="coder-card coder-reasoning" data-key="${escape(reasoningKey)}"${coder.open.has(reasoningKey) ? ' open' : ''}><summary>Reasoning</summary><div class="body"><p>${escape(reasoning)}</p></div></details>` : '') +
+      coderTools(events).map(tool => renderCoderTool(operation.operationId, tool)).join('') +
+      (output ? `<div class="coder-output">${escape(output)}</div>` : '') +
+      (!running && operation.status !== 'completed' ? `<div class="bad">${escape(failure?.message ?? operation.status)}</div>` : '') +
+      '</div>'
+  }
+
+  // The tool calls of an operation, from its tool_started and tool_completed events
+  function coderTools (events) {
+    const tools = new Map()
+    for (const e of events) {
+      if (e.type === 'tool_started') {
+        tools.set(e.call_id, { callId: e.call_id, name: e.name, callMessageId: e.arguments?.$message, status: 'running' })
+      } else if (e.type === 'tool_completed') {
+        tools.set(e.call_id, { ...tools.get(e.call_id), callId: e.call_id, name: e.name, outputMessageId: e.output?.messageId, preview: e.output?.preview, bytes: e.output?.bytes, status: e.success === false ? 'failed' : 'completed' })
+      }
+    }
+    return [...tools.values()]
+  }
+
+  function coderToolSummary (tool) {
+    let preview = {}
+    try { preview = JSON.parse(tool.preview ?? '') } catch {}
+    const running = tool.status === 'running'
+    switch (tool.name) {
+      case 'workspace_write': return running ? 'writing' : `wrote ${preview.path ?? ''}`
+      case 'workspace_read': return running ? 'reading' : `read ${preview.path ?? ''}`
+      case 'increment_counter': return running ? 'incrementing a counter' : `counter ${preview.name ?? ''} is ${preview.value ?? '?'}${preview.member ? ` on ${preview.member}` : ''}`
+      default: return running ? 'running' : 'finished'
+    }
+  }
+
+  function coderToolPart (messageId, callId) {
+    return coder.messages.get(messageId)?.parts?.find(part => part.toolCallId === callId)
+  }
+
+  function renderCoderTool (operationId, tool) {
+    const key = `${operationId}:${tool.callId}`
+    const call = coderToolPart(tool.callMessageId, tool.callId)
+    const result = coderToolPart(tool.outputMessageId, tool.callId)
+    const tag = tool.status === 'running' ? '<span class="spinner"></span>' : tool.status === 'failed' ? '<span class="bad">failed</span>' : '<span class="ok">done</span>'
+    return `<details class="coder-card" data-key="${escape(key)}" data-messages="${escape([tool.callMessageId, tool.outputMessageId].filter(Boolean).join(' '))}"${coder.open.has(key) ? ' open' : ''}>` +
+      `<summary><code>${escape(tool.name)}</code><span class="muted">${escape(coderToolSummary(tool))}${tool.bytes !== undefined ? ` · ${tool.bytes} bytes` : ''}</span>${tag}</summary>` +
+      `<div class="body"><small>arguments</small><pre>${escape(call ? JSON.stringify(call.input, null, 2) : 'loading from the transcript...')}</pre>` +
+      (tool.status !== 'running' ? `<small>result</small><pre>${escape(result ? JSON.stringify(result.output, null, 2) : tool.preview ?? '')}</pre>` : '') +
+      '</div></details>'
+  }
 
   function renderMembers (members, objects) {
     const owned = new Map()
@@ -334,6 +622,11 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
   }
 
   function summary (body) {
+    if (body.operationId) return `operation ${body.operationId} ${body.status ?? 'accepted'}${body.output ? `: ${body.output}` : ''}`
+    if (body.restarting) return 'restarting'
+    if (body.cleared) return 'session cleared'
+    if (body.file) return body.file.found ? `${body.file.path}: ${body.file.content.length} chars` : `${body.file.path} not found`
+    if (body.operations) return `${body.operations.length} operations`
     if (body.sent !== undefined) return `sent ${body.sent} jobs, ${body.failing} failing`
     if (body.summary) return `${body.summary.done}/${body.summary.sent} jobs done`
     if (body.users) return `${body.users.length} connected, activation ${body.activations}`
@@ -375,6 +668,11 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
       agents.add(decodeURIComponent(path.split('/')[1]))
       localStorage.setItem('lavoratore-demo-agents', JSON.stringify([...agents]))
     }
+    if (path.startsWith('coder/')) {
+      coders.add(decodeURIComponent(path.split('/')[1]))
+      localStorage.setItem('lavoratore-demo-coders', JSON.stringify([...coders]))
+      if (path.includes('/restart')) coder.restarting = true
+    }
     const result = await api(path)
     logCall(path, result)
     refresh()
@@ -412,6 +710,12 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
     document.getElementById('agentSubmit').click()
   })
 
+  document.getElementById('coderPrompt').addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || event.shiftKey) return
+    event.preventDefault()
+    document.getElementById('coderSubmit').click()
+  })
+
   // Remind me sends a request in words to the agent, which schedules the reminder with its tool. The faux model has
   // no intelligence, so it is scripted to call the tool instead.
   let agentProvider = 'faux'
@@ -431,8 +735,10 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
   api('info').then(({ body }) => {
     agentProvider = body.agentProvider
     document.getElementById('agentScriptRow').hidden = body.agentProvider !== 'faux'
+    document.getElementById('coderScriptRow').hidden = body.coderProvider !== 'scripted'
   }).catch(() => {
     document.getElementById('agentScriptRow').hidden = false
+    document.getElementById('coderScriptRow').hidden = false
   })
 
   for (const button of document.querySelectorAll('button[data-call]')) {

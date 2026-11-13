@@ -1,7 +1,8 @@
 # Running the demo
 
 How to start a local cluster, deploy the demo, and run its scenarios: Durable Objects placed across pods, an AI
-agent running inside a Durable Object with pi-durable, a chat room on hibernating WebSockets, and a queue. For what the demo is and how it works, see the
+agent running inside a Durable Object with pi-durable, a chat room on hibernating WebSockets, a queue, and the Codex
+harness of the Cloudflare Agents SDK inside a Durable Object. For what the demo is and how it works, see the
 [README](README.md).
 
 ## 1. Set up the cluster
@@ -170,6 +171,43 @@ Objects table, and its consumer runs on the pod owning it, 5 jobs per batch.
 3. **Failover.** Send 40 jobs of 500 ms and delete the pod shown in "Ran on" while they run. The remaining jobs run
    on another pod and all 40 end `done`. The batch in flight may run twice, counted as duplicates: delivery is at
    least once.
+
+## 7. Coder demo with the Codex harness
+
+The Coder panel talks to a `Coder` Durable Object, which runs the
+[Codex harness](https://github.com/cloudflare/agents/tree/main/examples/next/harnesses/codex) of the Cloudflare
+Agents SDK, copied from Cloudflare's example: the turn loop is a wasm kernel derived from Codex, and the SDK keeps
+every model and tool effect in a step journal, the transcript, the events and the files in the object's storage.
+No pi is involved. By default the model is scripted, so no API key is needed.
+
+1. **A turn.** Keep the script, click **Set answers**, then **Submit**. The turn appears as it runs, over the
+   harness's WebSocket, as in Cloudflare's chat page: the reasoning of the first round, a `workspace_write` card,
+   a `workspace_read` card (open one for its arguments and result, read from the transcript), the answer, with
+   the model rounds and the kernel time in the head; the file `/codex/result.txt` appears below. The owner pod,
+   thread and activation are in the state line, and the **live** tag says the WebSocket is connected.
+2. **A tool on another pod.** Set the script `count:alpha,Counted alpha` and submit: `increment_counter` calls the
+   `alpha` counter, usually on another pod. The Counter row of the Actions panel reads it.
+3. **Failover mid-turn.** Set the script `count:alpha,hang,Recovered` and submit: the counter goes to 2, then the
+   second model round hangs and the operation stays `running`. Delete the owner pod. After the member record
+   expires, the operation completes with `Recovered` on another pod, and the counter is still 2: the settled tool
+   step was replayed from the journal, not run again, and only the interrupted round was rerun.
+4. **Crash between a settled step and its checkpoint.** Set the script `count:beta,Counted beta` and click **Submit,
+   crash after increment_counter**: the object aborts right after the tool step was journaled. The next poll
+   recovers it: the operation completes, `beta` is 1.
+5. **Restart.** Click **Restart the object**: as in Cloudflare's example, the object is aborted; the WebSocket drops
+   (**reconnecting**), connects again and reloads the session from the object's storage, which the panel notes;
+   the other objects of the pod are untouched.
+
+The `/agents/coder/<name>` route serves the harness's own WebSocket protocol, which replays the events of an
+operation and then tails it; test 17 of the README shows it from Node.js.
+
+### Using a real model
+
+`PLT_CODER_PROVIDER=openai`, `anthropic` or `gateway` with `PLT_CODER_MODEL` and the provider's key, in the same env
+file as the agent's (see above); for OpenAI through the gateway, `PLT_CODER_PROVIDER=gateway` and
+`PLT_CODER_MODEL=openai/gpt-6-sol`. The script row disappears; ask, for example, "write a haiku about durable
+objects to /codex/result.txt, read it back, then increment the counter named haiku and tell me its value": the
+model's reasoning, the three tool calls and the answer arrive as the turn runs.
 
 ## Cleaning up
 

@@ -9,7 +9,8 @@
       { "name": "ALARM", "class_name": "Alarmed" },
       { "name": "SESSIONS", "class_name": "AgentSession" },
       { "name": "CHAT", "class_name": "Chat" },
-      { "name": "JOB_LOG", "class_name": "JobLog" }
+      { "name": "JOB_LOG", "class_name": "JobLog" },
+      { "name": "CODER", "class_name": "Coder" }
     ]
   },
   "queues": {
@@ -33,6 +34,7 @@
     "Alarmed": { "type": "durable-object", "storage": "sqlite" },
     "AgentSession": { "type": "durable-object", "storage": "sqlite" },
     "Chat": { "type": "durable-object", "storage": "sqlite" },
-    "JobLog": { "type": "durable-object", "storage": "sqlite" }
+    "JobLog": { "type": "durable-object", "storage": "sqlite" },
+    "Coder": { "type": "durable-object", "storage": "sqlite" }
   }
 }
