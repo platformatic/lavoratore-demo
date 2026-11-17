@@ -4,7 +4,9 @@ FROM node:24-slim
 ENV APP_HOME=/home/app/node/
 
 RUN mkdir -p $APP_HOME/node_modules && chown -R node:node $APP_HOME
-RUN npm install -g "@platformatic/watt-extra@latest"
+# TEMPORARY: the alpha of platformatic/watt-extra#311 (Durable Objects orchestration). Back to
+# "@platformatic/watt-extra@latest" once it is released.
+RUN npm install -g "@platformatic/watt-extra@1.22.0-alpha.1"
 
 WORKDIR $APP_HOME
 
@@ -27,5 +29,6 @@ ENV PLT_DO_REPLICA_URL="postgres://postgres:postgres@postgres.default.svc.cluste
 ENV PLT_DO_SECRET="lavoratore-demo-secret"
 ENV PLT_DO_STORAGE_PATH="/tmp/durable-objects"
 ENV PLT_AGENT_PROVIDER=faux
+ENV PLT_CODER_PROVIDER=scripted
 
 CMD [ "watt-extra", "start" ]

@@ -1,12 +1,14 @@
+import { routeAgentRequest } from 'agents/routing'
 import { DurableObject } from 'cloudflare:workers'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { threadId } from 'node:worker_threads'
 import { AgentSession } from './agent.js'
+import { Coder, provider as coderProvider } from './coder/index.js'
 import { listMembers, listObjects } from './registry.js'
 
-export { AgentSession }
+export { AgentSession, Coder }
 
 // The Watt instance (the pod) running this code
 const member = process.env.PLT_INSTANCE_ID ?? 'local'
@@ -24,7 +26,7 @@ function namespaceKeyId (application, className) {
   return createHash('sha256').update(`${application}/${className}`).digest('hex').slice(0, 16)
 }
 
-const namespaces = new Map(['Counter', 'Room', 'Alarmed', 'AgentSession', 'Chat', 'JobLog'].map(className => [namespaceKeyId(application, className), className]))
+const namespaces = new Map(['Counter', 'Room', 'Alarmed', 'AgentSession', 'Chat', 'JobLog', 'Coder'].map(className => [namespaceKeyId(application, className), className]))
 
 // Each queue is stored by an internal Durable Object of the consuming application
 namespaces.set(namespaceKeyId(application, 'lavoratore:queue'), 'Queue')
@@ -214,6 +216,19 @@ const routes = {
   'GET /agent/:name/state': 'what the agent harness waits for, and the stored alarm',
   'GET /agent/:name/script?responses=a,b,hang,tool:alpha,remind:30:text': 'scripts the answers of the faux model',
   'GET /agent/:name/task?id=...': 'the state of a task',
+  'GET /coder/:name/submit?prompt=hello&operationId=o1&crashAfter=increment_counter&wait=10000': 'submits a prompt to the Codex harness (Coder object); the same operationId returns the same operation; crashAfter aborts the object after that tool ran, for the recovery tests',
+  'GET /coder/:name/wait?id=o1&timeout=10000': 'waits for an operation to complete',
+  'GET /coder/:name/operation?id=o1': 'an operation with its kernel checkpoint',
+  'GET /coder/:name/operations': 'the operations of the session',
+  'GET /coder/:name/events?id=o1&from=0': 'the durable events of an operation, from Streams',
+  'GET /coder/:name/transcript': 'the transcript of the session, from Sessions',
+  'GET /coder/:name/file?path=/codex/result.txt': 'a file of the Workspace',
+  'GET /coder/:name/script?responses=write:/codex/result.txt:hello,read:/codex/result.txt,Done': 'scripts the model: write:<path>:<text>, read:<path>, count:<counter>, hang, or an answer',
+  'GET /coder/:name/state': 'the model, the lifecycle status, the alarm and the tools',
+  'GET /coder/:name/inspect?id=o1': 'the Tasks run, its steps and the failure injection of an operation',
+  'GET /coder/:name/restart': 'aborts the object, which the next call activates again from its storage',
+  'GET /coder/:name/clear': 'empties the storage of the object: the session starts over',
+  'GET /agents/coder/:name': 'WebSocket: the protocol of the Codex harness (snapshot, submit, subscribe, operation, message, restart)',
   'GET /chat/:name/connect?user=alice': 'WebSocket: joins a Chat room (Hibernation API)',
   'GET /chat/:name/status': 'the users connected to a Chat room, and how many times the object was activated',
   'GET /jobs/send?count=20&fail=0&work=500': 'sends jobs to the jobs queue; the first "fail" jobs always fail and end in the dead letter queue',
@@ -232,6 +247,11 @@ export default {
     const [, kind, name, action] = url.pathname.split('/')
 
     try {
+      // The WebSocket protocol of the Codex harness: /agents/coder/<name>, routed by the Agents SDK to the CODER binding
+      if (kind === 'agents') {
+        return (await routeAgentRequest(request, env)) ?? json({ error: 'Not Found' }, 404)
+      }
+
       // The jobs routes have no object name: /jobs/<action>
       switch (kind === 'jobs' ? `jobs/${name ?? ''}` : `${kind}/${action ?? ''}`) {
         case '/':
@@ -243,7 +263,7 @@ export default {
         case 'favicon.svg/':
           return new Response(favicon, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' } })
         case 'info/':
-          return json({ member, thread: threadId, agentProvider: process.env.PLT_AGENT_PROVIDER ?? 'faux' })
+          return json({ member, thread: threadId, agentProvider: process.env.PLT_AGENT_PROVIDER ?? 'faux', coderProvider })
         case 'members/':
           return json({ member, members: await listMembers() })
         case 'objects/':
@@ -274,6 +294,38 @@ export default {
           return json(await env.SESSIONS.getByName(name).script((url.searchParams.get('responses') ?? '').split(',').filter(Boolean)))
         case 'agent/task':
           return json(await env.SESSIONS.getByName(name).task(url.searchParams.get('id')))
+        case 'coder/submit': {
+          const coder = env.CODER.getByName(name)
+          const receipt = await coder.submit(
+            url.searchParams.get('prompt') ?? 'hello',
+            url.searchParams.get('operationId') ?? crypto.randomUUID(),
+            url.searchParams.get('crashAfter')
+          )
+          const wait = Number(url.searchParams.get('wait') ?? 0)
+          return json(wait > 0 ? { ...receipt, ...await coder.wait(receipt.operationId, wait) } : receipt)
+        }
+        case 'coder/wait':
+          return json(await env.CODER.getByName(name).wait(url.searchParams.get('id'), Number(url.searchParams.get('timeout') ?? 10000)))
+        case 'coder/operation':
+          return json(await env.CODER.getByName(name).operation(url.searchParams.get('id')))
+        case 'coder/operations':
+          return json(await env.CODER.getByName(name).operations())
+        case 'coder/events':
+          return json(await env.CODER.getByName(name).events(url.searchParams.get('id'), Number(url.searchParams.get('from') ?? 0)))
+        case 'coder/transcript':
+          return json(await env.CODER.getByName(name).transcript())
+        case 'coder/file':
+          return json(await env.CODER.getByName(name).file(url.searchParams.get('path') ?? undefined))
+        case 'coder/script':
+          return json(await env.CODER.getByName(name).script((url.searchParams.get('responses') ?? '').split(',').filter(Boolean)))
+        case 'coder/state':
+          return json(await env.CODER.getByName(name).state())
+        case 'coder/inspect':
+          return json(await env.CODER.getByName(name).inspect(url.searchParams.get('id')))
+        case 'coder/restart':
+          return json(await env.CODER.getByName(name).restart())
+        case 'coder/clear':
+          return json(await env.CODER.getByName(name).clear())
         case 'chat/connect': {
           if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return json({ error: 'Expected a WebSocket upgrade' }, 426)
 
