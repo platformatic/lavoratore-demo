@@ -1,4 +1,4 @@
 {
-  "$schema": "https://schemas.platformatic.dev/@platformatic/lavoratore-replication/0.5.0.json",
+  "$schema": "https://schemas.platformatic.dev/@platformatic/lavoratore-replication/0.7.0.json",
   "module": "@platformatic/lavoratore-replication"
 }
