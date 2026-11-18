@@ -4,9 +4,9 @@ FROM node:24-slim
 ENV APP_HOME=/home/app/node/
 
 RUN mkdir -p $APP_HOME/node_modules && chown -R node:node $APP_HOME
-# TEMPORARY: the alpha of platformatic/watt-extra#311 (Durable Objects orchestration). Back to
+# TEMPORARY: the alpha of platformatic/watt-extra#311 and #312 (Durable Objects orchestration and list). Back to
 # "@platformatic/watt-extra@latest" once it is released.
-RUN npm install -g "@platformatic/watt-extra@1.22.0-alpha.1"
+RUN npm install -g "@platformatic/watt-extra@1.22.0-alpha.2"
 
 WORKDIR $APP_HOME
 
