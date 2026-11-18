@@ -36,14 +36,14 @@ importers:
         specifier: 1.5.2
         version: 1.5.2
       '@platformatic/lavoratore':
-        specifier: ^0.8.0
-        version: 0.8.0(@platformatic/sqlite-js-stream-paged-vfs@0.6.0)(fastify@5.12.8)
+        specifier: ^0.9.0
+        version: 0.9.0(@platformatic/sqlite-js-stream-paged-vfs@0.6.0)(fastify@5.12.8)
       '@platformatic/lavoratore-caposquadra':
-        specifier: ^0.8.0
-        version: 0.8.0(@platformatic/sqlite-js-stream-paged-vfs@0.6.0)(fastify@5.12.8)
+        specifier: ^0.9.0
+        version: 0.9.0(@platformatic/sqlite-js-stream-paged-vfs@0.6.0)(fastify@5.12.8)
       '@platformatic/lavoratore-replication':
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.9.0
+        version: 0.9.0
       '@platformatic/runtime':
         specifier: ^3.79.0
         version: 3.79.0
@@ -867,16 +867,16 @@ packages:
     resolution: {integrity: sha512-tD/ISatMBN7QtuOwjSVCb9AIlzF3H7HJvTclAxJxCBFLgJwy4QxB99l1vMUftA6SO1kx+Axl51KkECc/sbkDyQ==}
     engines: {node: '>=22.19.0'}
 
-  '@platformatic/lavoratore-caposquadra@0.8.0':
-    resolution: {integrity: sha512-bjDSALMRkJd8dNxXKfH/EtDho/h2fzWFvUPgvufNLdziejUzylpWJKB+1iCAHCera4TXFg5vOTwTevB+NX16Rg==}
+  '@platformatic/lavoratore-caposquadra@0.9.0':
+    resolution: {integrity: sha512-YEiBBMl8y5D7ar2tFTYdiTrFbboD1EARfdwgCV9tkdC4uqzgR469SG0AfBQebuQGVpK62pBN9++hmW4L3Rhfag==}
     engines: {node: '>=24.15.0'}
 
-  '@platformatic/lavoratore-replication@0.8.0':
-    resolution: {integrity: sha512-zHQUzqToBsXETAo1m5N9xJbbAp8gK3qDaUooqK6OXHSS593WQk4oikKBjMFWLZKcBORMyxOUuTl03tlAVtQsbQ==}
+  '@platformatic/lavoratore-replication@0.9.0':
+    resolution: {integrity: sha512-2U2eSZ+70Z13Lhaew10HYr2SJv8N7jvtOcLloiR+bp/1eg+4+3j3t3RJV6m8jSCkmfh3xTBEoJzCpNMOHqlFZA==}
     engines: {node: '>=24.15.0'}
 
-  '@platformatic/lavoratore@0.8.0':
-    resolution: {integrity: sha512-qB3kIDL9cdt/rIPUd6UueAizBbPlO1R2rKRw3FPaF24e6l23lXyThpGNYCy9mBt35orZkJAQznD/8PVPWxC83Q==}
+  '@platformatic/lavoratore@0.9.0':
+    resolution: {integrity: sha512-5kicOvqBMcfRtlYQCjp+Y2BODZ9k/frZqGksdstJwDCJYjEc+yp0V/aZvqP3zTAc825TK7QTaPaIje1uvs4zmg==}
     engines: {node: '>=24.15.0'}
 
   '@platformatic/metrics@3.79.0':
@@ -3694,12 +3694,12 @@ snapshots:
       '@platformatic/globals': 3.79.0
       '@watchable/unpromise': 1.0.2
 
-  '@platformatic/lavoratore-caposquadra@0.8.0(@platformatic/sqlite-js-stream-paged-vfs@0.6.0)(fastify@5.12.8)':
+  '@platformatic/lavoratore-caposquadra@0.9.0(@platformatic/sqlite-js-stream-paged-vfs@0.6.0)(fastify@5.12.8)':
     dependencies:
       '@platformatic/basic': 3.79.0
       '@platformatic/foundation': 3.79.0
       '@platformatic/globals': 3.79.0
-      '@platformatic/lavoratore': 0.8.0(@platformatic/sqlite-js-stream-paged-vfs@0.6.0)(fastify@5.12.8)
+      '@platformatic/lavoratore': 0.9.0(@platformatic/sqlite-js-stream-paged-vfs@0.6.0)(fastify@5.12.8)
     transitivePeerDependencies:
       - '@platformatic/sqlite-js-stream-paged-vfs'
       - bufferutil
@@ -3707,7 +3707,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@platformatic/lavoratore-replication@0.8.0':
+  '@platformatic/lavoratore-replication@0.9.0':
     dependencies:
       '@aws-sdk/client-s3': 3.1171.0
       '@platformatic/basic': 3.79.0
@@ -3723,7 +3723,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@platformatic/lavoratore@0.8.0(@platformatic/sqlite-js-stream-paged-vfs@0.6.0)(fastify@5.12.8)':
+  '@platformatic/lavoratore@0.9.0(@platformatic/sqlite-js-stream-paged-vfs@0.6.0)(fastify@5.12.8)':
     dependencies:
       '@aws-sdk/client-s3': 3.1171.0
       '@iarna/toml': 2.2.5
