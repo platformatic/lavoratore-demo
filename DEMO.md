@@ -1,8 +1,9 @@
 # Running the demo
 
-How to start a local cluster, deploy the demo, and run its scenarios: Durable Objects placed across pods, an AI
-agent running inside a Durable Object with pi-durable, a chat room on hibernating WebSockets, a queue, and the Codex
-harness of the Cloudflare Agents SDK inside a Durable Object. For what the demo is and how it works, see the
+How to start a local cluster, deploy the demo with [desk](https://github.com/platformatic/desk), and run its
+scenarios: Durable Objects placed across pods, an AI agent running inside a Durable Object with pi-durable, a chat
+room on hibernating WebSockets, a queue, the Codex harness of the Cloudflare Agents SDK inside a Durable Object, and
+a new version deployed with ICC, which moves the objects to it. For what the demo is and how it works, see the
 [README](README.md).
 
 ## 1. Set up the cluster
@@ -39,40 +40,74 @@ npm login
 Then, from the root of this repository:
 
 ```sh
-desk deploy --profile development --dir . --hostname lavoratore-demo.plt --no-skew --min-replicas 3 --max-replicas 6
+desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-replicas 3 --max-replicas 6
 ```
 
-- `--no-skew` deploys one `lavoratore-demo` workload, replaced in place by every deploy. Without it, skew protection
-  keeps older versions running, and their pods stay members that own objects with the old code.
+- The `development` profile enables the skew protection of ICC, so every deploy is a new version, with its own
+  workload: desk generates the version (`plt_...`) and names the workload after the image tag, for example
+  `lavoratore-demo-1795019545426`. `--version v1` gives it a name of your choice instead, and the workload
+  `lavoratore-demo-v1`; it changes nothing else.
+- ICC orders the versions of the Durable Objects: it promotes the pods of the version it activates, which makes
+  them serve the classes, and when a newer version is deployed it drains the previous one, whose objects move to
+  the new pods ([step 8](#8-a-new-version-with-icc)). No command has to be run for the classes, on the first deploy
+  or on the next ones.
+- Do not use `--no-skew` here: an in-place workload and the versioned ones cannot be mixed in a profile with skew
+  protection, as the desk README says.
 - desk deploys to your **current** kube context. `desk cluster up` makes `k3d-plt-development` current, but check
   it before deploying, especially if your kubeconfig also has remote clusters:
   ```sh
   kubectl config current-context   # must print k3d-plt-development
   ```
 
-Check that the three pods are up and are members:
+Check that the three pods are up, are members, and serve the classes:
 
 ```sh
 kubectl --context k3d-plt-development -n platformatic get pods -l app.kubernetes.io/name=lavoratore-demo
 curl -sk https://lavoratore-demo.plt/members | jq '.members[] | select(.alive) | .memberId'
+curl -sk https://lavoratore-demo.plt/counter/alpha/increment | jq '{value, member}'
 ```
 
-The first deploy, and every deploy which changes the `exports` of `wrangler.jsonc`, must be applied once: until
-then the pods are members, but serve none of the Durable Object classes. Once the pods are listed, run the command
-from the image desk built (see [Durable Object classes](README.md#durable-object-classes)); the running pods pick it up
-within ten seconds:
+The last command answers once ICC promoted the pods, shortly after they are ready; until then the calls to the
+objects fail.
+
+Open the dashboard at `https://lavoratore-demo.plt/`. The application also shows up in ICC at `https://icc.plt`,
+as the Watt `lavoratore-demo`: its **Durable Objects** page, the last entry of the sidebar of the Watt, lists the
+classes with their objects, storage and calls, the versions with their pods, and the objects each pod holds. Keep
+it open next to the dashboard while you run the steps below. It needs an `ICC_REPO` checkout which includes
+[icc-3#1169](https://github.com/platformatic/icc-3/pull/1169), and the `watt-extra` version set in the
+`Dockerfile`.
+
+### Optional: a real model for the agents
+
+Without any key the two agents of the demo answer from a script: the faux model of pi for the agent of step 4, a
+scripted model for the Coder of step 7. To talk to a real model, put the provider and its key in an env file
+outside the repository, for example `~/lavoratore-agent.env`:
 
 ```sh
-IMAGE=$(kubectl --context k3d-plt-development -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \
-  --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].spec.template.spec.containers[0].image}')
-kubectl --context k3d-plt-development -n platformatic run do-apply --rm -i --restart=Never --image=$IMAGE \
-  --env=PLT_INSTANCE_ID=do-apply --command -- npx wattpm lavoratore-demo:durable-objects:apply
+# The agent of step 4, through the Vercel AI Gateway
+PLT_AGENT_PROVIDER=vercel-ai-gateway
+PLT_AGENT_MODEL=anthropic/claude-sonnet-5.5
+# The Coder of step 7, through the same gateway
+PLT_CODER_PROVIDER=gateway
+PLT_CODER_MODEL=openai/gpt-6-sol
+AI_GATEWAY_API_KEY=...
 ```
 
-Open the dashboard at `https://lavoratore-demo.plt/`. The application also shows up in ICC, with its URL in the
-header when your `ICC_REPO` checkout includes [icc-3#1136](https://github.com/platformatic/icc-3/pull/1136).
+and pass it to the deploy, now or later with the same command:
 
-To use a real model for the agent (step 4), add the provider settings now; see [step 4](#using-a-real-model).
+```sh
+desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-replicas 3 --max-replicas 6 \
+  --envfile ~/lavoratore-agent.env
+```
+
+Each deploy is a new version, so the conversations and the other objects move to it and continue with the real
+model. Set only the agent's variables, or only the Coder's, to leave the other one scripted. The providers
+without a gateway, and what changes in the steps with a real model, are in [step 4](#using-a-real-model) and
+[step 7](#using-a-real-model-1). Check which model answers with:
+
+```sh
+curl -sk https://lavoratore-demo.plt/info | jq '{agentProvider, coderProvider}'
+```
 
 ## 3. Durable Objects demo
 
@@ -82,7 +117,9 @@ the object.
 
 1. **One owner per object.** Click **Burst x10** on the `alpha` counter. "Received by" changes with the gateway
    load balancing, "Ran on" stays the same pod and thread, and the values are consecutive.
-2. **Placement.** Click **Create 6 counters**. The new counters spread over the members, which now own them.
+2. **Placement.** Click **Create 6 counters**. Each new counter goes to the least loaded member, which is often
+   the same one for counters created in a burst; the rebalancer then spreads them over the members, in rounds
+   every 30 seconds.
 3. **Storage.** **Post** a few messages to the `lobby` room, then **List**: the room keeps them in its own SQLite
    database, replicated to Postgres.
 4. **Alarms.** **Schedule** the `clock` alarm, wait three seconds, click **Status**: it ran on the pod owning `clock`.
@@ -90,15 +127,18 @@ the object.
    ```sh
    kubectl --context k3d-plt-development -n platformatic delete pod <owner of alpha>
    ```
-   After about 15 seconds the old pod shows as dead. Click **Read** on `alpha`: the counter continues from its last
-   value on another pod, restored from Postgres. A call made before the member record expires fails with
-   `Cannot connect to the member ...`, and can take tens of seconds to fail; click again a few seconds later.
-6. **Scaling.** Scale from ICC, or:
+   Click **Read** on `alpha` right away: the counter continues from its last value on another pod, restored from
+   Postgres. The stopping pod hands its objects over to the others before it exits, so the calls do not wait for
+   its member record to expire; the old pod shows as dead about 15 seconds later, and its replacement joins.
+6. **Scaling.** Scale from ICC, or scale the workload of the version you deployed:
    ```sh
-   kubectl --context k3d-plt-development -n platformatic scale deploy/lavoratore-demo --replicas=5
+   DEPLOY=$(kubectl --context k3d-plt-development -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \
+     --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].metadata.name}')
+   kubectl --context k3d-plt-development -n platformatic scale deploy/$DEPLOY --replicas=5
    ```
-   The new pods join the Members panel. Click **Create 6 counters** again: the new counters go to the new, least
-   loaded pods, and the existing ones stay where they are.
+   The new pods join the Members panel within a few seconds. Within a minute or two the rebalancer moves some of
+   the existing objects to them, a few per round: watch the Objects table, or the pods of the version in the
+   Deployments tab of ICC. New counters keep going to the least loaded member, which is not always a new pod.
 
 The [README tests](README.md#tests) give the same scenarios as `curl` commands, with what to expect.
 
@@ -128,20 +168,9 @@ By default the model is pi's faux provider: no API key is needed, and you script
 
 ### Using a real model
 
-Put the provider and its key in an env file outside the repository, for example `~/lavoratore-agent.env`:
-
-```sh
-PLT_AGENT_PROVIDER=vercel-ai-gateway
-PLT_AGENT_MODEL=anthropic/claude-sonnet-5.5
-AI_GATEWAY_API_KEY=...
-```
-
-and add it to the deploy:
-
-```sh
-desk deploy --profile development --dir . --hostname lavoratore-demo.plt --no-skew --min-replicas 3 --max-replicas 6 \
-  --envfile ~/lavoratore-agent.env
-```
+Deploy with an env file holding the provider and its key, as in
+[step 2](#optional-a-real-model-for-the-agents): `PLT_AGENT_PROVIDER`, `PLT_AGENT_MODEL` and the key of the
+provider.
 
 For Anthropic directly use `PLT_AGENT_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`, for OpenAI `openai` with
 `OPENAI_API_KEY`. With a real model, ask for example "increment the counter alpha twice" to see the tool calls. The
@@ -158,7 +187,11 @@ The Chat panel joins a `Chat` room, a Durable Object which accepts WebSockets wi
    while both WebSockets stay open. Send a message: it arrives, and the room's activation number goes up by one.
    The keepalive pings sent by the page every 30 seconds are answered without waking the room.
 3. **Failover.** Delete the pod running the room. The WebSockets close, the tabs reconnect after a few seconds,
-   and the room continues on another pod, with a new activation.
+   and the room continues on another pod, with a new activation. The same happens, without deleting anything, when
+   the rebalancer or a new version moves the room: its WebSockets are closed with code 1012 and the tabs reconnect.
+
+In ICC, the Durable Objects page lists the room under its pod and under the `Chat` namespace, with its open
+WebSockets: `ACTIVE` while messages flow, `HIBERNATED` once it was evicted with the WebSockets still open.
 
 ## 6. Queues demo
 
@@ -208,6 +241,31 @@ file as the agent's (see above); for OpenAI through the gateway, `PLT_CODER_PROV
 `PLT_CODER_MODEL=openai/gpt-6-sol`. The script row disappears; ask, for example, "write a haiku about durable
 objects to /codex/result.txt, read it back, then increment the counter named haiku and tell me its value": the
 model's reasoning, the three tool calls and the answer arrive as the turn runs.
+
+## 8. A new version with ICC
+
+A deploy is a new version, and ICC moves the Durable Objects to it. Open ICC at `https://icc.plt`, the Watt
+`lavoratore-demo`, **Durable Objects**, and keep the dashboard of the demo in another tab.
+
+1. **Before.** In ICC, the **Namespaces** tab lists the classes with their objects in memory, storage and calls;
+   a class opens its objects, each with the pod holding it, and its charts. The **Deployments** tab lists the
+   version you deployed as `ACTIVE`, with its generation and its pods `PROMOTED`; a pod opens the objects it
+   holds. Create a few counters in the dashboard, and note the value of `alpha`.
+2. **Deploy again**, with the command of [step 2](#2-deploy-the-demo), and watch the Deployments tab, which
+   refreshes by itself. The new version appears as `PENDING-APPLY` while its pods start, then becomes `ACTIVE`
+   with the next generation and its pods `PROMOTED`. The previous version turns `DRAINING`, and a few seconds
+   later its drain shows `DRAINED` with the number of objects moved.
+3. **After.** Click **Read** on `alpha` in the dashboard: the value is the same, and "Ran on" is a pod of the new
+   version. In ICC the objects are listed under the new pods. The objects moved while active are in memory on
+   their new pod; those nobody calls are evicted after the 60 second idle timeout, and leave the list.
+4. **The previous version** keeps its pods for a while, with no object, in case of a rollback, then ICC expires
+   it: it shows as `EXPIRED`, and its workload is scaled to zero.
+
+With `curl`, the same check is the value and the member of a counter before and after the deploy:
+
+```sh
+curl -sk https://lavoratore-demo.plt/counter/alpha/read | jq '{value, member}'
+```
 
 ## Cleaning up
 

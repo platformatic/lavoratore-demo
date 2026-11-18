@@ -7,7 +7,9 @@ a local Kubernetes cluster managed by [`desk`](https://github.com/platformatic/d
 One Watt application, `lavoratore-demo`, is deployed with N replicas. Every pod is a *member* of the application: it can
 receive any request, and forwards calls to the pod owning each object over a Cap'n Web session on WebSocket.
 Ownership is stored in Valkey by `@platformatic/coordinator`, and every object database is replicated to Postgres,
-so when a pod dies its objects move to another pod with their data.
+so when a pod dies its objects move to another pod with their data. ICC orders the versions of the application: a
+new deploy is promoted, the previous one is drained, and its objects move to the new pods. The Durable Objects page
+of ICC shows the classes, the versions with their pods, and the objects each pod holds.
 
 To run the demo step by step, from an empty machine to the agent, see [DEMO.md](DEMO.md).
 
@@ -52,7 +54,7 @@ Each pod is a Watt instance with three applications:
 | Application | Package | Role |
 | --- | --- | --- |
 | `lavoratore-demo` | `@platformatic/lavoratore` | The Worker: `Counter`, `Room`, `Alarmed`, `AgentSession`, `Chat`, `JobLog` and `Coder` Durable Objects, the `jobs` queue and its consumer, plus the HTTP API |
-| `lavoratore-caposquadra` | `@platformatic/lavoratore-caposquadra` | Refreshes the member record and delivers alarms |
+| `lavoratore-caposquadra` | `@platformatic/lavoratore-caposquadra` | Refreshes the member record, delivers alarms and rebalances the objects |
 | `lavoratore-replication` | `@platformatic/lavoratore-replication` | Streams the object databases to Postgres |
 
 ## Layout
@@ -80,8 +82,7 @@ lavoratore-demo/
 │   │       └── favicon.svg
 │   ├── caposquadra/
 │   └── replication/
-├── docs/                       # design notes
-└── TASKS.md                    # what is done and what is next
+└── docs/                       # design notes
 ```
 
 The lavoratore packages are private on npm: installing them, locally or in the image build, needs an npm account
@@ -144,7 +145,7 @@ Then:
 ```sh
 desk cluster up --profile development
 
-desk deploy --profile development --dir . --hostname lavoratore-demo.plt --no-skew --min-replicas 3 --max-replicas 6
+desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-replicas 3 --max-replicas 6
 ```
 
 Run `desk deploy` from the repository root. It deploys to your current kube context: check that
@@ -153,19 +154,27 @@ Run `desk deploy` from the repository root. It deploys to your current kube cont
 The dashboard is at `https://lavoratore-demo.plt/` (self-signed certificate), and the application is listed in ICC
 at `https://icc.plt`. Without `--hostname` the application is served at `https://svcs.gw.plt/lavoratore-demo/`.
 
-`--no-skew` matters. The `development` profile enables skew protection, under which every deploy creates a new
-versioned workload and keeps the previous one running for a while. Those older pods stay members of the application
-and keep owning objects, with their own code and configuration, so calls to those objects run the old version. With
-`--no-skew` there is one `lavoratore-demo` workload, replaced in place by each deploy.
+The `development` profile enables the skew protection of ICC, under which every deploy creates a new version with
+its own workload, named after the image tag (`lavoratore-demo-<tag>`, or `lavoratore-demo-<version>` with
+`--version`), and keeps the previous one running for a while. ICC orders the versions for the Durable Objects: it
+promotes the pods of the version it activates, from then on the only ones receiving objects, and drains the
+previous version, whose objects move to the new pods; the previous version is expired once it holds none. Do not
+deploy with `--no-skew` in this profile: an in-place workload and the versioned ones cannot be mixed. See
+[A new version with ICC](DEMO.md#8-a-new-version-with-icc).
 
 ### Durable Object classes
 
 The classes are declared in the `exports` map of `services/lavoratore-demo/wrangler.jsonc`, as on Cloudflare. A
 deployment which changes it (a class added, renamed with `"state": "renamed"` or deleted with `"state": "deleted"`)
-takes effect when `wattpm lavoratore-demo:durable-objects:apply` runs for it, once: until then its pods serve none
-of the classes, and older deployments can never undo its changes. Deployments which leave the exports as they are
-need no command. In production the command runs before the rollout, i.e. as a Kubernetes Job; here it is simpler
-to run it right after `desk deploy`, from the image desk built, and the running pods pick it up within ten seconds:
+must be applied once to take effect: until then its pods serve none of the classes, and older deployments can never
+undo its changes.
+
+Under ICC, as in the cluster of this demo, nothing has to be run: the promotion of a version applies its classes,
+in the order of the approvals of ICC, on the first deploy and on the next ones.
+
+Without ICC, i.e. [running locally](#running-locally) or in a cluster where nothing orders the deployments,
+`wattpm lavoratore-demo:durable-objects:apply` applies them, run once per deployment before its rollout, for
+example as a Kubernetes Job. From an image built by desk:
 
 ```sh
 IMAGE=$(kubectl --context k3d-plt-development -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \
@@ -174,7 +183,8 @@ kubectl --context k3d-plt-development -n platformatic run do-apply --rm -i --res
   --env=PLT_INSTANCE_ID=do-apply --command -- npx wattpm lavoratore-demo:durable-objects:apply
 ```
 
-The first deploy on a new cluster needs it too. `durable-objects:status` instead of `apply` shows the classes and
+Once ICC has ordered the deployments of an application, the command needs the generation of an approval
+(`--approval`), so it is not a way around ICC. `durable-objects:status` instead of `apply` shows the classes and
 what a configuration would change. The applications in `watt.json` set `config` explicitly: wattpm needs it to
 run the commands of an application.
 
@@ -256,7 +266,7 @@ One instance of each object, wherever the request lands.
 
 ### 2. Placement
 
-New objects go to the least loaded member.
+New objects go to the least loaded member, and the rebalancer spreads them.
 
 - **Dashboard**: click **Create 6 counters**. The member cards show the owned objects and the load.
 - **curl**:
@@ -264,9 +274,11 @@ New objects go to the least loaded member.
   for n in a b c d e f; do curl -sk $BASE/counter/$n/increment | jq -r '"\(.name) -> \(.member)"'; done
   kubectl exec -n default valkey-0 -- valkey-cli -a default --scan --pattern 'lavoratore-demo:lavoratore-demo:destination:*'
   ```
-- **Expected**: the counters spread over the live members, and each one has a `destination` key in Valkey holding
-  its owner. The load is the number of active objects of the member, read by `lavoratore-caposquadra` from the
-  `lavoratore_do_active_instances` metric.
+- **Expected**: each counter has a `destination` key in Valkey holding its owner. Counters created in a burst
+  often land on the same member, the least loaded one when they were created: the load is the number of active
+  and hibernated objects of the member, which `lavoratore-caposquadra` reads from the metrics and refreshes with
+  its heartbeat. The rebalancer then spreads the objects of each class over the members, in rounds every 30
+  seconds.
 
 ### 3. Durable storage
 
@@ -302,41 +314,47 @@ Alarms run on the owner, even when scheduled from another pod, and survive evict
 
 The objects of a dead pod move to another pod, with their data.
 
-- **Dashboard**: note the owner of `alpha` in the Objects table, delete that pod, wait about 15 seconds
-  (`placement.ttl`), click **Read**.
+- **Dashboard**: note the owner of `alpha` in the Objects table, delete that pod, click **Read**.
 - **curl**:
   ```sh
   OWNER=$(curl -sk $BASE/counter/alpha/read | jq -r .member)
   kubectl -n platformatic delete pod $OWNER
-  sleep 20; curl -sk $BASE/counter/alpha/increment | jq '{value, member}'
+  sleep 5; curl -sk $BASE/counter/alpha/increment | jq '{value, member}'
   ```
-- **Expected**: the counter continues from its last value on another pod, restored from the Postgres replica.
-  The dead pod stays in the members list, greyed out, until the set is cleaned. Calls made while the member record
-  has not expired yet fail with `PLT_LAVORATORE_DO_UNAVAILABLE`; click again after a few seconds.
+- **Expected**: the counter continues from its last value on another pod, restored from the Postgres replica,
+  within seconds: a stopping pod moves its objects to the other members before it exits
+  (`placement.drainOnStop`), so the calls do not wait for its member record to expire (`placement.ttl`, 15
+  seconds). The dead pod stays in the members list, greyed out, until the set is cleaned.
 
 ### 6. Scaling
 
-Members join and leave without moving the existing objects.
+Members join and receive objects, the new ones and some of the existing ones.
 
-- **Dashboard**: scale from ICC at `https://icc.plt`, or:
+- **Dashboard**: scale from ICC at `https://icc.plt`, or scale the workload of the newest version:
   ```sh
-  kubectl -n platformatic scale deploy/lavoratore-demo --replicas=5
+  DEPLOY=$(kubectl -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \
+    --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].metadata.name}')
+  kubectl -n platformatic scale deploy/$DEPLOY --replicas=5
   ```
   then click **Create 6 counters** again.
-- **Expected**: the new pods appear as alive members within a few seconds and receive the new objects, being the
-  least loaded. Existing objects stay where they are. Scaling down behaves like the failover test for the objects of
-  the removed pods.
+- **Expected**: the new pods appear as alive members within a few seconds, and within a minute or two the
+  rebalancer moves some of the existing objects to them, a few per round. New objects keep going to the least
+  loaded member, by its objects in memory, which is not always a new pod. Scaling down behaves like the failover
+  test for the objects of the removed pods.
 
-### 7. Rolling update
+### 7. New version
 
-A new image moves every object once, without losing data.
+A new version receives every object once, without losing data.
 
-- Edit the Worker, then redeploy with the same `desk deploy` command, or restart the pods:
+- Edit the Worker, or not, then deploy again with the same `desk deploy` command: it creates a new version.
   ```sh
-  kubectl -n platformatic rollout restart deploy/lavoratore-demo
+  curl -sk $BASE/counter/alpha/read | jq '{value, member}'    # before, and again a minute after the deploy
   ```
-- **Expected**: the counters and rooms read the same values on the new pods. In-flight calls during the rollout can
-  fail once with a gateway error while the endpoints change.
+- **Expected**: ICC promotes the pods of the new version and drains the previous one: the counters and rooms
+  read the same values, from the pods of the new version. The Deployments tab of the Durable Objects page of ICC
+  shows the new version `ACTIVE` with the next generation and the previous one `DRAINING`, then `DRAINED` with the
+  number of objects moved; the previous version is expired later. WebSockets to the objects which move are closed
+  with code 1012, and the clients reconnect.
 
 ### 8. Agent conversation
 
@@ -548,7 +566,7 @@ AI_GATEWAY_API_KEY=...
 ```
 
 ```sh
-desk deploy --profile development --dir . --hostname lavoratore-demo.plt --no-skew --min-replicas 3 --max-replicas 6 \
+desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-replicas 3 --max-replicas 6 \
   --envfile ~/lavoratore-agent.env
 ```
 
