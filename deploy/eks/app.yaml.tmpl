@@ -1,0 +1,99 @@
+# One Deployment + Service per version of the demo on EKS, as k8s-templates/demo-app.yaml.tmpl of icc-on-eks makes
+# them, with what Lavoratore needs on top: the id of the pod, the port the pods reach each other at, Valkey and the
+# replica of the Durable Objects. ICC registers the version from the labels when the pods report in, and creates its
+# route.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${WORKLOAD}
+  namespace: ${NAMESPACE}
+  labels:
+    app.kubernetes.io/name: ${APP_NAME}
+    app.kubernetes.io/instance: ${WORKLOAD}
+    app.kubernetes.io/part-of: icc-demo
+    plt.dev/version: ${VERSION}
+    icc.platformatic.dev/scaler-min: "${MIN_REPLICAS}"
+    icc.platformatic.dev/scaler-max: "${MAX_REPLICAS}"
+spec:
+  replicas: ${MIN_REPLICAS}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: ${WORKLOAD}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ${APP_NAME}
+        app.kubernetes.io/instance: ${WORKLOAD}
+        app.kubernetes.io/part-of: icc-demo
+        plt.dev/version: ${VERSION}
+        plt.dev/hostname: ${HOST}
+        plt.dev/workflow: "false"
+        icc.platformatic.dev/scaler-min: "${MIN_REPLICAS}"
+        icc.platformatic.dev/scaler-max: "${MAX_REPLICAS}"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+    spec:
+      containers:
+        - name: ${APP_NAME}
+          image: ${IMAGE}
+          ports:
+            - name: app
+              containerPort: 3042
+            # The members of the Durable Objects reach each other here, by the IP of their pods
+            - name: members
+              containerPort: 3043
+            - name: metrics
+              containerPort: 9090
+          resources:
+            requests:
+              cpu: ${CPU_REQUEST}
+              memory: ${MEMORY_REQUEST}
+            limits:
+              memory: ${MEMORY_LIMIT}
+          env:
+            - name: PLT_ICC_URL
+              value: http://icc.${NAMESPACE}.svc.cluster.local:3042
+            - name: PLT_DEPLOYMENT_VERSION
+              value: ${VERSION}
+            - name: PLT_BASE_PATH
+              value: ""
+            # The member of the Durable Objects is the pod
+            - name: PLT_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: PLT_DO_VALKEY_URL
+              value: ${VALKEY_URL}
+            # The replica is the Postgres of the stack: its credentials are in the secret of the cluster, and
+            # Kubernetes puts them in the URL. RDS only takes encrypted connections.
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: host }
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: username }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: password }
+            - name: PLT_DO_REPLICA_URL
+              value: postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):5432/${REPLICA_DATABASE}?sslmode=require${ENV_FROM}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${WORKLOAD}
+  namespace: ${NAMESPACE}
+  labels:
+    app.kubernetes.io/name: ${APP_NAME}
+    app.kubernetes.io/instance: ${WORKLOAD}
+    app.kubernetes.io/part-of: icc-demo
+    plt.dev/version: ${VERSION}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: ${WORKLOAD}
+  ports:
+    - name: app
+      port: 3042
+      targetPort: 3042

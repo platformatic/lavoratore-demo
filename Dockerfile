@@ -4,9 +4,9 @@ FROM node:24-slim
 ENV APP_HOME=/home/app/node/
 
 RUN mkdir -p $APP_HOME/node_modules && chown -R node:node $APP_HOME
-# TEMPORARY: the alpha of platformatic/watt-extra#311 and #312 (Durable Objects orchestration and list). Back to
+# TEMPORARY: the alpha of platformatic/watt-extra#315 (application commands and the deployment context). Back to
 # "@platformatic/watt-extra@latest" once it is released.
-RUN npm install -g "@platformatic/watt-extra@1.22.0-alpha.2"
+RUN npm install -g "@platformatic/watt-extra@1.22.0-alpha.4"
 
 WORKDIR $APP_HOME
 
@@ -30,5 +30,10 @@ ENV PLT_DO_SECRET="lavoratore-demo-secret"
 ENV PLT_DO_STORAGE_PATH="/tmp/durable-objects"
 ENV PLT_AGENT_PROVIDER=faux
 ENV PLT_CODER_PROVIDER=scripted
+
+# The id of the deployment, baked in by whoever builds a version for ICC: ICC routes a version by it, and Lavoratore
+# orders the deployments of the Durable Objects by it. Empty when the image is built without it.
+ARG PLT_DEPLOYMENT_ID=
+ENV PLT_DEPLOYMENT_ID=$PLT_DEPLOYMENT_ID
 
 CMD [ "watt-extra", "start" ]
