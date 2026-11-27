@@ -11,17 +11,35 @@ function client () {
   return redis
 }
 
-// The members of the application: the ones with a record are alive, the others are dead and only left in the set
+// The version of a member, from its ID: a member is a pod, named "<workload>-<replica set>-<suffix>" by Kubernetes, and
+// the workload is the version. null for an ID which is not a pod name, i.e. a member run locally.
+export function versionOf (memberId) {
+  const parts = memberId.split('-')
+  return parts.length > 2 ? parts.slice(0, -2).join('-') : null
+}
+
+// The members of the application, which are never removed from the set, as { memberId, version, state, address,
+// load }. A member with a record is alive. One without is dead when its version still has a live member, i.e. a pod
+// which crashed or was removed by a scale down, and retired otherwise: its version was replaced, and all its pods are
+// gone. The alive ones come first, then the dead, then the retired.
 export async function listMembers () {
   const ids = await client().smembers(`${prefix}:members`)
   const members = []
 
   for (const memberId of ids.sort()) {
     const record = await client().hgetall(`${prefix}:member:${memberId}`)
-    members.push({ memberId, alive: Object.keys(record).length > 0, address: record.address ?? null, load: Number(record.load ?? 0) })
+    const alive = Object.keys(record).length > 0
+    members.push({ memberId, version: versionOf(memberId), alive, address: record.address ?? null, load: Number(record.load ?? 0) })
   }
 
-  return members
+  const running = new Set(members.filter(member => member.alive).map(member => member.version))
+  const order = { alive: 0, dead: 1, retired: 2 }
+
+  for (const member of members) {
+    member.state = member.alive ? 'alive' : member.version !== null && !running.has(member.version) ? 'retired' : 'dead'
+  }
+
+  return members.sort((a, b) => order[a.state] - order[b.state] || a.memberId.localeCompare(b.memberId))
 }
 
 // The placed objects, with their owner. Object keys are "<application>/<namespace key>/<id>".

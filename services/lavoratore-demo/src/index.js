@@ -1,6 +1,6 @@
 import { routeAgentRequest } from 'agents/routing'
 import { DurableObject } from 'cloudflare:workers'
-import { createHash } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { threadId } from 'node:worker_threads'
@@ -240,9 +240,42 @@ function json (payload, status = 200) {
   return Response.json(payload, { status, headers: { 'x-served-by-pod': member } })
 }
 
+// HTTP basic authentication, on when PLT_DEMO_USERNAME and PLT_DEMO_PASSWORD are both set: every request needs them,
+// the dashboard, the API and the WebSockets, which the browsers open with the credentials the page was loaded with.
+// Off otherwise, as when running the demo locally.
+const credentials = process.env.PLT_DEMO_USERNAME && process.env.PLT_DEMO_PASSWORD
+  ? digest(`${process.env.PLT_DEMO_USERNAME}:${process.env.PLT_DEMO_PASSWORD}`)
+  : null
+
+function digest (value) {
+  return createHash('sha256').update(value).digest()
+}
+
+// Compared by their digests, which have the same length, in constant time
+function authorized (request) {
+  if (credentials === null) {
+    return true
+  }
+
+  const [scheme, encoded] = (request.headers.get('authorization') ?? '').split(' ')
+
+  if (scheme?.toLowerCase() !== 'basic' || !encoded) {
+    return false
+  }
+
+  return timingSafeEqual(digest(Buffer.from(encoded, 'base64').toString('utf8')), credentials)
+}
+
 // Calls go to the lavoratore-demo application of this pod, which forwards them to the pod owning each object
 export default {
   async fetch (request, env) {
+    if (!authorized(request)) {
+      return new Response('Authentication required', {
+        status: 401,
+        headers: { 'www-authenticate': 'Basic realm="lavoratore-demo", charset="UTF-8"', 'x-served-by-pod': member }
+      })
+    }
+
     const url = new URL(request.url)
     const [, kind, name, action] = url.pathname.split('/')
 

@@ -30,6 +30,10 @@ ENV PLT_DO_SECRET="lavoratore-demo-secret"
 ENV PLT_DO_STORAGE_PATH="/tmp/durable-objects"
 ENV PLT_AGENT_PROVIDER=faux
 ENV PLT_CODER_PROVIDER=scripted
+# Every deployed demo asks for these credentials, see the fetch handler of the Worker. Running it locally from the
+# repository asks for none.
+ENV PLT_DEMO_USERNAME=platformatic
+ENV PLT_DEMO_PASSWORD=durable-objects
 
 # The id of the deployment, baked in by whoever builds a version for ICC: ICC routes a version by it, and Lavoratore
 # orders the deployments of the Durable Objects by it. Empty when the image is built without it.

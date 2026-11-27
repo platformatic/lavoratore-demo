@@ -27,6 +27,9 @@
   .members { display: flex; flex-wrap: wrap; gap: 10px; }
   .member { border: 1px solid var(--line); border-left: 6px solid var(--c); border-radius: 6px; padding: 8px 12px; min-width: 220px; }
   .member.dead { opacity: .45; border-left-style: dashed; }
+  /* A member of a version which was replaced: expected, so quieter than a dead one */
+  .member.retired { opacity: .3; border-left: 6px dotted var(--line); }
+  .member.retired b { font-weight: normal; }
   .member b { font-family: ui-monospace, monospace; font-size: 13px; }
   .member small { display: block; color: var(--muted); }
   table { width: 100%; border-collapse: collapse; }
@@ -600,12 +603,23 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
   function renderMembers (members, objects) {
     const owned = new Map()
     for (const o of objects) owned.set(o.owner, (owned.get(o.owner) ?? 0) + 1)
-    const alive = members.filter(m => m.alive)
-    document.getElementById('membersCount').textContent = `${alive.length} alive, ${members.length - alive.length} dead`
+    // An older server tells no state
+    const stateOf = m => m.state ?? (m.alive ? 'alive' : 'dead')
+    const count = state => members.filter(m => stateOf(m) === state).length
+    const retired = count('retired')
+    document.getElementById('membersCount').textContent = `${count('alive')} alive, ${count('dead')} dead` +
+      (retired > 0 ? `, ${retired} of retired versions` : '')
+    const status = m => {
+      switch (stateOf(m)) {
+        case 'alive': return `<span class="ok">alive</span> · load ${m.load} · owns ${owned.get(m.memberId) ?? 0}`
+        case 'retired': return 'retired · its version was replaced'
+        default: return '<span class="bad">dead</span> · record expired, its version still runs'
+      }
+    }
     document.getElementById('members').innerHTML = members.map(m => `
-      <div class="member ${m.alive ? '' : 'dead'}" style="--c:${color(m.memberId)}">
+      <div class="member ${stateOf(m) === 'alive' ? '' : stateOf(m)}" style="--c:${color(m.memberId)}">
         <b>${m.memberId}</b>
-        <small>${m.alive ? `<span class="ok">alive</span> · load ${m.load} · owns ${owned.get(m.memberId) ?? 0}` : '<span class="bad">dead</span> · record expired'}</small>
+        <small>${status(m)}</small>
         <small>${m.address ?? ''}</small>
       </div>`).join('') || '<span class="muted">No members yet</span>'
   }
