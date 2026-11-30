@@ -627,7 +627,7 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
   function renderObjects (objects) {
     document.getElementById('objectsCount').textContent = `${objects.length}`
     document.getElementById('objects').innerHTML = objects.map(o => `
-      <tr><td>${o.className}</td><td>${names.get(o.id) ?? '<span class="muted">?</span>'}</td><td><code title="${o.id}">${shortId(o.id)}</code></td><td>${podSpan(o.owner)}</td></tr>`).join('') ||
+      <tr><td>${o.className}</td><td>${escape(o.name ?? names.get(o.id) ?? '') || '<span class="muted">?</span>'}</td><td><code title="${o.id}">${shortId(o.id)}</code></td><td>${podSpan(o.owner)}</td></tr>`).join('') ||
       '<tr><td colspan="4" class="muted">No objects yet. Use an action.</td></tr>'
   }
 

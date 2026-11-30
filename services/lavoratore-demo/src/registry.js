@@ -42,7 +42,9 @@ export async function listMembers () {
   return members.sort((a, b) => order[a.state] - order[b.state] || a.memberId.localeCompare(b.memberId))
 }
 
-// The placed objects, with their owner. Object keys are "<application>/<namespace key>/<id>".
+// The placed objects, with their owner and their name. Object keys are "<application>/<namespace key>/<id>". The name
+// is in the index of the objects Lavoratore keeps since 0.13, the hash "do:info:<object key>": null for an object
+// reached by its ID only, or placed before the index.
 export async function listObjects (namespaces) {
   const pattern = `${prefix}:destination:*`
   const objects = []
@@ -56,7 +58,8 @@ export async function listObjects (namespaces) {
       const objectKey = key.slice(`${prefix}:destination:`.length)
       const [application, keyId, id] = objectKey.split('/')
       const owners = await client().smembers(key)
-      objects.push({ id, application, className: namespaces.get(keyId) ?? keyId, owner: owners[0] ?? null })
+      const name = await client().hget(`${prefix}:do:info:${objectKey}`, 'name')
+      objects.push({ id, application, className: namespaces.get(keyId) ?? keyId, name: name || null, owner: owners[0] ?? null })
     }
   } while (cursor !== '0')
 
