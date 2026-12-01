@@ -833,6 +833,14 @@ async function performWorkspaceTool(
       output: { error: `${action.name} requires a path` }
     };
   }
+  // lavoratore-demo: the Workspace throws on a relative path, which would fail the operation: the model is told
+  // instead, and can call the tool again
+  if (!path.startsWith("/")) {
+    return {
+      success: false,
+      output: { path, error: `${action.name} requires an absolute path, such as ${CodexHarness.DEMO_FILE}` }
+    };
+  }
   if (action.name === "workspace_write") {
     const content = input.content;
     if (typeof content !== "string") {

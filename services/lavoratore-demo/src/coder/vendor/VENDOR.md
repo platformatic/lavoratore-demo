@@ -24,3 +24,5 @@ Changes from upstream, each marked `lavoratore-demo` in the source:
 - `harness.tools` lists the kernel's and the host's tools, and the session snapshot uses it.
 - `completeCodexModel()` takes the host tools and appends them to the tools of the model request.
 - `ToolOutcome` is exported.
+- `workspace_write` and `workspace_read` answer a relative path with a tool error, which the model can correct: the
+  Workspace throws on one, and that failed the operation.
