@@ -54,11 +54,30 @@ export async function listObjects (namespaces) {
     const [next, keys] = await client().scan(cursor, 'MATCH', pattern, 'COUNT', 200)
     cursor = next
 
+    if (keys.length === 0) {
+      continue
+    }
+
+    // The owner and the name of all the objects of the page in one round trip: one call per object is seconds with
+    // a few thousand objects
+    const pipeline = client().pipeline()
+
     for (const key of keys) {
-      const objectKey = key.slice(`${prefix}:destination:`.length)
-      const [application, keyId, id] = objectKey.split('/')
-      const owners = await client().smembers(key)
-      const name = await client().hget(`${prefix}:do:info:${objectKey}`, 'name')
+      pipeline.smembers(key)
+      pipeline.hget(`${prefix}:do:info:${key.slice(`${prefix}:destination:`.length)}`, 'name')
+    }
+
+    const replies = await pipeline.exec()
+
+    for (let i = 0; i < keys.length; i++) {
+      const [ownersError, owners] = replies[i * 2]
+      const [nameError, name] = replies[i * 2 + 1]
+
+      if (ownersError || nameError) {
+        throw ownersError ?? nameError
+      }
+
+      const [application, keyId, id] = keys[i].slice(`${prefix}:destination:`.length).split('/')
       objects.push({ id, application, className: namespaces.get(keyId) ?? keyId, name: name || null, owner: owners[0] ?? null })
     }
   } while (cursor !== '0')
