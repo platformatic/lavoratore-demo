@@ -42,45 +42,72 @@ export async function listMembers () {
   return members.sort((a, b) => order[a.state] - order[b.state] || a.memberId.localeCompare(b.memberId))
 }
 
-// The placed objects, with their owner and their name. Object keys are "<application>/<namespace key>/<id>". The name
-// is in the index of the objects Lavoratore keeps since 0.13, the hash "do:info:<object key>": null for an object
-// reached by its ID only, or placed before the index.
-export async function listObjects (namespaces) {
-  const pattern = `${prefix}:destination:*`
-  const objects = []
+// The placed objects, with their owner and their name, the most recently activated first, and at most limit of each
+// class: a placement is never removed when its object goes idle, so the list only grows. Returns { objects, total,
+// owned }: total counts all the placed objects, and owned how many of them each member owns, also those left out.
+// Object keys are "<application>/<namespace key>/<id>". The name and the time of the last activation are in the index
+// of the objects Lavoratore keeps since 0.13, the hash "do:info:<object key>": the name is null for an object reached
+// by its ID only, or placed before the index, which also comes last.
+export async function listObjects (namespaces, { limit = 200 } = {}) {
+  const destinations = `${prefix}:destination:`
+  const classes = new Map()
+  const owned = {}
+  let total = 0
   let cursor = '0'
 
   do {
-    const [next, keys] = await client().scan(cursor, 'MATCH', pattern, 'COUNT', 200)
+    const [next, keys] = await client().scan(cursor, 'MATCH', `${destinations}*`, 'COUNT', 500)
     cursor = next
 
     if (keys.length === 0) {
       continue
     }
 
-    // The owner and the name of all the objects of the page in one round trip: one call per object is seconds with
-    // a few thousand objects
+    // The owner and the index record of all the objects of the page in one round trip: one call per object is seconds
+    // with a few thousand objects
     const pipeline = client().pipeline()
 
     for (const key of keys) {
       pipeline.smembers(key)
-      pipeline.hget(`${prefix}:do:info:${key.slice(`${prefix}:destination:`.length)}`, 'name')
+      pipeline.hmget(`${prefix}:do:info:${key.slice(destinations.length)}`, 'name', 'activatedAt')
     }
 
     const replies = await pipeline.exec()
 
     for (let i = 0; i < keys.length; i++) {
       const [ownersError, owners] = replies[i * 2]
-      const [nameError, name] = replies[i * 2 + 1]
+      const [infoError, info] = replies[i * 2 + 1]
 
-      if (ownersError || nameError) {
-        throw ownersError ?? nameError
+      if (ownersError || infoError) {
+        throw ownersError ?? infoError
       }
 
-      const [application, keyId, id] = keys[i].slice(`${prefix}:destination:`.length).split('/')
-      objects.push({ id, application, className: namespaces.get(keyId) ?? keyId, name: name || null, owner: owners[0] ?? null })
+      const [application, keyId, id] = keys[i].slice(destinations.length).split('/')
+      const className = namespaces.get(keyId) ?? keyId
+      const owner = owners[0] ?? null
+      total++
+
+      if (owner !== null) {
+        owned[owner] = (owned[owner] ?? 0) + 1
+      }
+
+      if (!classes.has(className)) {
+        classes.set(className, [])
+      }
+
+      classes.get(className).push({ id, application, className, name: info[0] || null, owner, activatedAt: Number(info[1] ?? 0) })
     }
   } while (cursor !== '0')
 
-  return objects.sort((a, b) => a.className.localeCompare(b.className) || a.id.localeCompare(b.id))
+  const objects = []
+
+  for (const className of [...classes.keys()].sort()) {
+    const recent = classes.get(className).sort((a, b) => b.activatedAt - a.activatedAt || a.id.localeCompare(b.id))
+
+    for (const object of recent.slice(0, limit)) {
+      objects.push(object)
+    }
+  }
+
+  return { objects, total, owned }
 }

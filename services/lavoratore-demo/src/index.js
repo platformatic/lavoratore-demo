@@ -204,7 +204,7 @@ const routes = {
   'GET /': 'this dashboard (HTML), or the list of routes (JSON)',
   'GET /info': 'the pod and thread answering',
   'GET /members': 'the members of the application, from Valkey',
-  'GET /objects': 'the placed objects and their owners, from Valkey',
+  'GET /objects': 'the placed objects and their owners, from Valkey: the most recent 200 of each class, with the total',
   'GET /counter/:name/increment?by=1': 'increments a Counter object (key-value storage)',
   'GET /counter/:name/read': 'reads a Counter object',
   'GET /room/:name/post?text=hello': 'appends a message to a Room object (SQL storage)',
@@ -300,7 +300,7 @@ export default {
         case 'members/':
           return json({ member, members: await listMembers() })
         case 'objects/':
-          return json({ member, objects: await listObjects(namespaces) })
+          return json({ member, ...await listObjects(namespaces) })
         case 'counter/increment':
           return json(await env.COUNTER.getByName(name).increment(Number(url.searchParams.get('by') ?? 1)))
         case 'counter/read':

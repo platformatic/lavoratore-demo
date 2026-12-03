@@ -210,7 +210,7 @@ and activation running the object in the body.
 | `GET /` | The dashboard (HTML), or the list of routes (JSON) |
 | `GET /info` | The pod and thread answering |
 | `GET /members` | The members of the application, from Valkey, dead ones included |
-| `GET /objects` | The placed objects with their class and owner, from Valkey |
+| `GET /objects` | The placed objects with their class and owner, from Valkey: the 200 most recently activated of each class, with the total and the count per member |
 | `GET /counter/:name/increment?by=1` | Increments a `Counter` object (key-value storage) |
 | `GET /counter/:name/read` | Reads it |
 | `GET /room/:name/post?text=hello` | Appends a message to a `Room` object (SQL storage) |
