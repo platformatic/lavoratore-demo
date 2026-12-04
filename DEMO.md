@@ -129,7 +129,7 @@ the object.
    ```
    Click **Read** on `alpha` right away: the counter continues from its last value on another pod, restored from
    Postgres. The stopping pod hands its objects over to the others before it exits, so the calls do not wait for
-   its member record to expire; the old pod shows as dead about 15 seconds later, and its replacement joins.
+   its member record to expire; the old pod shows as removed about 15 seconds later, and its replacement joins.
 6. **Scaling.** Scale from ICC, or scale the workload of the version you deployed:
    ```sh
    DEPLOY=$(kubectl --context k3d-plt-development -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \

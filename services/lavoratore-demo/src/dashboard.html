@@ -26,8 +26,8 @@
   .wide { grid-column: 1 / -1; }
   .members { display: flex; flex-wrap: wrap; gap: 10px; }
   .member { border: 1px solid var(--line); border-left: 6px solid var(--c); border-radius: 6px; padding: 8px 12px; min-width: 220px; }
-  .member.dead { opacity: .45; border-left-style: dashed; }
-  /* A member of a version which was replaced: expected, so quieter than a dead one */
+  .member.removed { opacity: .45; border-left-style: dashed; }
+  /* A member of a version which was replaced: expected, so quieter than a removed one */
   .retired { margin-top: 10px; color: var(--muted); font-size: 12.5px; }
   .retired summary { cursor: pointer; }
   .retired ul { margin: 6px 0 0; padding-left: 18px; columns: 3 260px; }
@@ -609,8 +609,8 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
   function renderMembers (members, { objects, owned: counts }) {
     const owned = new Map(Object.entries(counts ?? {}))
     if (!counts) for (const o of objects) owned.set(o.owner, (owned.get(o.owner) ?? 0) + 1)
-    // An older server tells no state
-    const stateOf = m => m.state ?? (m.alive ? 'alive' : 'dead')
+    // An older server tells "dead" for a member which is removed, or no state at all
+    const stateOf = m => m.state === 'dead' ? 'removed' : m.state ?? (m.alive ? 'alive' : 'removed')
     const count = state => members.filter(m => stateOf(m) === state).length
     // The pods of each retired version, newest version first: the versions are named after the time of their build
     const retired = new Map()
@@ -619,10 +619,10 @@ kubectl -n default exec valkey-0 -- valkey-cli -a default SMEMBERS lavoratore-de
       const version = m.version ?? m.memberId
       retired.set(version, (retired.get(version) ?? 0) + 1)
     }
-    document.getElementById('membersCount').textContent = `${count('alive')} alive, ${count('dead')} dead`
+    document.getElementById('membersCount').textContent = `${count('alive')} alive, ${count('removed')} removed`
     const status = m => stateOf(m) === 'alive'
       ? `<span class="ok">alive</span> · load ${m.load} · owns ${owned.get(m.memberId) ?? 0}`
-      : '<span class="bad">dead</span> · record expired, its version still runs'
+      : '<span class="muted">removed</span> · its pod is gone, its version still runs'
     const folded = document.getElementById('retired')
     folded.hidden = retired.size === 0
     folded.querySelector('summary').textContent = `${count('retired')} members of ${retired.size} retired versions`

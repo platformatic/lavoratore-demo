@@ -19,9 +19,9 @@ export function versionOf (memberId) {
 }
 
 // The members of the application, which are never removed from the set, as { memberId, version, state, address,
-// load }. A member with a record is alive. One without is dead when its version still has a live member, i.e. a pod
+// load }. A member with a record is alive. One without is removed when its version still has a live member, i.e. a pod
 // which crashed or was removed by a scale down, and retired otherwise: its version was replaced, and all its pods are
-// gone. The alive ones come first, then the dead, then the retired.
+// gone. The alive ones come first, then the removed, then the retired.
 export async function listMembers () {
   const ids = await client().smembers(`${prefix}:members`)
   const members = []
@@ -33,10 +33,10 @@ export async function listMembers () {
   }
 
   const running = new Set(members.filter(member => member.alive).map(member => member.version))
-  const order = { alive: 0, dead: 1, retired: 2 }
+  const order = { alive: 0, removed: 1, retired: 2 }
 
   for (const member of members) {
-    member.state = member.alive ? 'alive' : member.version !== null && !running.has(member.version) ? 'retired' : 'dead'
+    member.state = member.alive ? 'alive' : member.version !== null && !running.has(member.version) ? 'retired' : 'removed'
   }
 
   return members.sort((a, b) => order[a.state] - order[b.state] || a.memberId.localeCompare(b.memberId))

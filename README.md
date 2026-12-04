@@ -209,7 +209,7 @@ and activation running the object in the body.
 | --- | --- |
 | `GET /` | The dashboard (HTML), or the list of routes (JSON) |
 | `GET /info` | The pod and thread answering |
-| `GET /members` | The members of the application, from Valkey, dead ones included |
+| `GET /members` | The members of the application, from Valkey, with their state: alive, removed (the pod is gone, its version still runs) or retired |
 | `GET /objects` | The placed objects with their class and owner, from Valkey: the 200 most recently activated of each class, with the total and the count per member |
 | `GET /counter/:name/increment?by=1` | Increments a `Counter` object (key-value storage) |
 | `GET /counter/:name/read` | Reads it |
@@ -324,7 +324,7 @@ The objects of a dead pod move to another pod, with their data.
 - **Expected**: the counter continues from its last value on another pod, restored from the Postgres replica,
   within seconds: a stopping pod moves its objects to the other members before it exits
   (`placement.drainOnStop`), so the calls do not wait for its member record to expire (`placement.ttl`, 15
-  seconds). The dead pod stays in the members list, greyed out, until the set is cleaned.
+  seconds). The dead pod stays in the members list, greyed out and marked removed, until the set is cleaned.
 
 ### 6. Scaling
 
