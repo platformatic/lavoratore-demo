@@ -36,14 +36,14 @@ importers:
         specifier: 1.5.2
         version: 1.5.2
       '@platformatic/lavoratore':
-        specifier: ^0.14.0
-        version: 0.14.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)(fastify@5.12.8)
+        specifier: ^0.16.0
+        version: 0.16.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)(fastify@5.12.8)
       '@platformatic/lavoratore-caposquadra':
-        specifier: ^0.14.0
-        version: 0.14.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)(fastify@5.12.8)
+        specifier: ^0.16.0
+        version: 0.16.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)(fastify@5.12.8)
       '@platformatic/lavoratore-replication':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.16.0
+        version: 0.16.0
       '@platformatic/runtime':
         specifier: ^3.79.0
         version: 3.79.0
@@ -433,6 +433,9 @@ packages:
 
   '@fastify/deepmerge@3.2.4':
     resolution: {integrity: sha512-kc8GQq5gX9RRhw0rov3DMrN8wS8yRlxJRdDzsYwwdBV/wazuVgc/1K7CKL90tlvu3RlHan6Y0R0aE3nJtBz2eQ==}
+
+  '@fastify/deepmerge@4.0.0':
+    resolution: {integrity: sha512-lf0PHCEbBvnPO25Rc11y/Gq4kWiYit8m4giZWeUjcEJqTB8UN4o0MsXv6BfPjx5+3VfE8hKpJjmTynyl4V8xAg==}
 
   '@fastify/error@4.2.1':
     resolution: {integrity: sha512-MYBumuIwP+5MIpXSyKm6/o1Eigcoij186lWUssX3LH5U8KWqU0ktZhzC4CErIX9EJeQeRGI+zJZQWakBlFbUcg==}
@@ -867,16 +870,16 @@ packages:
     resolution: {integrity: sha512-tD/ISatMBN7QtuOwjSVCb9AIlzF3H7HJvTclAxJxCBFLgJwy4QxB99l1vMUftA6SO1kx+Axl51KkECc/sbkDyQ==}
     engines: {node: '>=22.19.0'}
 
-  '@platformatic/lavoratore-caposquadra@0.14.0':
-    resolution: {integrity: sha512-Ixu7ab6jQ2uZRAyGNHFuWZf+ltfxByGbD6FlJ8dmuYKuK2Ex15mIJXZXBEwb0m46HrsCHdAPwJ81aCV8fLFfwg==}
+  '@platformatic/lavoratore-caposquadra@0.16.0':
+    resolution: {integrity: sha512-4TU0J1jzX++y6RvwU8JuonDGNGReawnlJLXt+/ogIOscSlPzqbFaQ2OrEnbLszcicM+ybLiCPX84iiD5a6VlLA==}
     engines: {node: '>=24.15.0'}
 
-  '@platformatic/lavoratore-replication@0.14.0':
-    resolution: {integrity: sha512-BjZ6U3EDQcyHjaTuVQnMKWRtbGw2YQFM2DEB4bc1Q1pIs0Dz+X/1IfXPn3zIv8UcGiRoUXkgexqJCNXBfqy1og==}
+  '@platformatic/lavoratore-replication@0.16.0':
+    resolution: {integrity: sha512-PVUSfNe+tn3A2o2p+JbROwE21LdeF/9yhbCo3TLTNLvR0siZD+nBqbzjhKERqx2bkGS+HI//rmuadlfA5GmrnA==}
     engines: {node: '>=24.15.0'}
 
-  '@platformatic/lavoratore@0.14.0':
-    resolution: {integrity: sha512-utr7zlp5RoHUI3ZVm18IRHOcHniVD9I42sxlrsP60eh1/iX/xWyhM0bG8LrdBITnTpu8f/Y5YiAOM6BTX0m/UQ==}
+  '@platformatic/lavoratore@0.16.0':
+    resolution: {integrity: sha512-pJD793WdjWAjHyjH2mlttGKD44f4kJ78fCR7rL0oXHZTGWruUeDKnwSwmTGcxxOttFFpaEuyX9cknrPSh2XAZw==}
     engines: {node: '>=24.15.0'}
 
   '@platformatic/metrics@3.79.0':
@@ -896,63 +899,63 @@ packages:
     resolution: {integrity: sha512-zuGsctuZBncMlU4LtP3mUQUI2qWdrSEF4MEkd7ucA7/4IIfLYc2Az6p644MzE+IwRdPHOdR2o0nJxgcatxoEXg==}
     engines: {node: '>=22.19.0'}
 
-  '@platformatic/sqlite-js-stream-paged-vfs-darwin-arm64@0.7.0':
-    resolution: {integrity: sha512-OF4YovlfjkbzwgkXT0fzYFsOQYMZwTAs2uspReEDT/QYpTbVZ1hcal8dEVhK4PXI9QthAGjexd2mKIS7g5S09w==}
+  '@platformatic/sqlite-js-stream-paged-vfs-darwin-arm64@0.10.0':
+    resolution: {integrity: sha512-oOofWgh/yzRcYBt6TkUXgtA6TjmmXRjZVdqyTZGqdvD6cURDIJY4dkiPmdfQ1mLyy0PeD/Ok/A1kRc6GYO/sKg==}
     engines: {node: '>=24'}
     cpu: [arm64]
     os: [darwin]
 
-  '@platformatic/sqlite-js-stream-paged-vfs-darwin-x64@0.7.0':
-    resolution: {integrity: sha512-nxzTzCda5Ak/ZB5g5SLog9PQgtIurlfg/wc+xfzMtvqJVFB9EmZvHK8y6evQXmSOu03uC2DeBBZJFwCoUNSUtg==}
+  '@platformatic/sqlite-js-stream-paged-vfs-darwin-x64@0.10.0':
+    resolution: {integrity: sha512-+9/yaUkZrb4T4hrW4dFWTOj2N4vbkLrgfdpdMeptKc5uukGVV0oB4STSuabtSZ1I1bSNdZIlGUf4NVZGzqhGvA==}
     engines: {node: '>=24'}
     cpu: [x64]
     os: [darwin]
 
-  '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-gnu@0.7.0':
-    resolution: {integrity: sha512-c4nEUYRmCOwgZwTMrsu51QhK+7nRrKONWSyE7McvppPXswREmryv7pZ0IDVmJhOWbtcj8M6LLrnEFKBODvulDQ==}
+  '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-gnu@0.10.0':
+    resolution: {integrity: sha512-sppqighc7F5R7MPyoErmy/vGqQEvQ+WukQQs38KzDSHNlWC2pt6NPGKosQBFW1seRmLAf8ta8qHEWe0QcHvhew==}
     engines: {node: '>=24'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-musl@0.7.0':
-    resolution: {integrity: sha512-3V+XEU20hFCUVmKWJeekKVFyfQq4fr7gnt1Mlm0Ek6m1P/d282tZx3iR/48lYrsnYRbjAZkwdbQJg4MswvDucQ==}
+  '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-musl@0.10.0':
+    resolution: {integrity: sha512-g/2hQzLGF8ThW3VsSToGj8S28X9iJf4bgl/DWlrSZrEmN7jbh/DIC9LwGNKds1BkGrIWJvRSM/+pAvCO0hFKuA==}
     engines: {node: '>=24'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-gnu@0.7.0':
-    resolution: {integrity: sha512-UMR/r4d2I7Sh0uvIwDlTP4JZ+rxBdmCQz74s3Y9y9eF6zIor6mIAEBfHH5aRvA0b0HSadGp+3TJBlUD7/Z3ayw==}
+  '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-gnu@0.10.0':
+    resolution: {integrity: sha512-nv03KgIQQihQTKcx0NOlZlz5t2YKPz25ZOFlU29aye4B2e5xXp9ggiq46dyW3Z9+1HtE/gtix976mVUYMbvAgA==}
     engines: {node: '>=24'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-musl@0.7.0':
-    resolution: {integrity: sha512-a+gcxPCpGhYRt5/FyuBpmfdcrOidMt5sBDlnmBcCc+3JphyFzkzLHurQ5T+rKToeFy4QWgy4z39Da7O5PpY9ww==}
+  '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-musl@0.10.0':
+    resolution: {integrity: sha512-B1HMLrHlm986cowR7lzvpJGN3xibqV2vpGEMefRWxYvfoyI8LpCh/2EtsZKMHWYXxFXgMlJOb4thBectyqksjg==}
     engines: {node: '>=24'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@platformatic/sqlite-js-stream-paged-vfs@0.7.0':
-    resolution: {integrity: sha512-kW3RL2ZH5pX9Mjjjc/AqpDg3mHX976Ug2greU8M9X83vCPw+kAJ/ajQYWfgZR+tSq0TeoGV99JLCKDqXJFgvjg==}
+  '@platformatic/sqlite-js-stream-paged-vfs@0.10.0':
+    resolution: {integrity: sha512-+tqLHaQ3yC4LzVktaxVjz1Ed9GP5RBvBxBCiXKpljGEoAkGrZpNbJpt2pg8QTJlqoWIVJhL4wbw1Ui2IkI+lbg==}
     engines: {node: '>=24'}
 
-  '@platformatic/sqlite-js-stream-pg@0.7.0':
-    resolution: {integrity: sha512-xLrCw4QqzxkEbM+iGyPFm3eb1nO1q4duai8LIrU1nAD6+8A5OpmA+2SJtYMWPLO9Kjb5yxydUwl7Pm8OD/aqQQ==}
+  '@platformatic/sqlite-js-stream-pg@0.10.0':
+    resolution: {integrity: sha512-uq7DkUqCa1eNIbVJSDpYQ85ferC2kjH36LxFui08i5zjmHNYyIuJmHpRAl0wPXasW3vnirsWzSIUKjNSk/YNJw==}
     engines: {node: '>=24'}
 
-  '@platformatic/sqlite-js-stream-s3@0.7.0':
-    resolution: {integrity: sha512-C2lajY7GEgLfNC5oKwDaBlM3oexhF6V/5vBGVDAJhKK0Y8gbjShnrW2dhfbNTTmaTvSSS7Ch7SLwFG8bFZDKgQ==}
+  '@platformatic/sqlite-js-stream-s3@0.10.0':
+    resolution: {integrity: sha512-6IhTMFvM1AfrzOm9jF4vycdAxAeC24vK7bl149ePOIdnkq2jluPCqy02PlB3Jw3E2PfYfA4T0nvdDt9N+7/Urw==}
     engines: {node: '>=24'}
 
-  '@platformatic/sqlite-js-stream@0.7.0':
-    resolution: {integrity: sha512-PerI0UjkHdTh1mwYkmJPKZw2UCsmzPewqpJ9Aewh3ZHEs6Wq39cxHxknf3aSvqxld9/KcFnyF25QZDGXbqZudg==}
+  '@platformatic/sqlite-js-stream@0.10.0':
+    resolution: {integrity: sha512-WKsiaKlnzdcxDZfGfA7yzHD+couKe9UtCUu5QEKP+hp5DJyJRgyKNd5617R/6P26k5m+gk+EUx50EezE3pYQqw==}
     engines: {node: '>=24'}
     peerDependencies:
-      '@platformatic/sqlite-js-stream-paged-vfs': ^0.7.0
+      '@platformatic/sqlite-js-stream-paged-vfs': ^0.10.0
     peerDependenciesMeta:
       '@platformatic/sqlite-js-stream-paged-vfs':
         optional: true
@@ -1996,6 +1999,9 @@ packages:
   light-my-request@6.8.1:
     resolution: {integrity: sha512-20biUK0HAIPG9BZOK3/4s8uVAkAoi1+qW55lciHZCR0puTWipBgyMPEUjqXDWLjsZeqfO6DGsuwW5eyfsTGtyg==}
 
+  light-my-request@7.0.2:
+    resolution: {integrity: sha512-YEUCRtC/WedIywC2UBYw6r8W3etjCYM0DuwllwgyFtVhflCJSwod3cz1UoGAwxU6KjQJAs3juGrHrRmrojBLwA==}
+
   locate-path@6.0.0:
     resolution: {integrity: sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw==}
     engines: {node: '>=10'}
@@ -2044,6 +2050,9 @@ packages:
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
+  mnemonist@0.40.8:
+    resolution: {integrity: sha512-tebbu8e/W45Nz7USfGcmnHUiOcNsXa9Mow8eb0UPwOk3gu6grw0/2+SefXBJCgDQpE9mdn7dNUMJBra9mcRUVw==}
+
   module-details-from-path@1.0.4:
     resolution: {integrity: sha512-EGWKgxALGMgzvxYF1UyGTy0HXX/2vHLkw6+NvDKW2jypWbHpjQuj4UMcqQWXHERJhVGKikolT06G3bcKe4fi7w==}
 
@@ -2085,6 +2094,9 @@ packages:
   npm-run-path@6.0.0:
     resolution: {integrity: sha512-9qny7Z9DsQU8Ou39ERsPU4OZQlSTP47ShQzuKZ6PRXpYLtIFgl/DEBYEXKlvcEa+9tHVcK8CF81Y2V72qaZhWA==}
     engines: {node: '>=18'}
+
+  obliterator@2.0.5:
+    resolution: {integrity: sha512-42CPE9AhahZRsMNslczq0ctAEtqk8Eka26QofnqC346BZdHDySk3LWka23LI7ULIw11NmltpiLagIq8gBozxTw==}
 
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
@@ -2234,6 +2246,9 @@ packages:
   process-warning@5.1.1:
     resolution: {integrity: sha512-oCkNVj4OKnKEcocVBcDfiIugN1/cE6rgfT3nCtzeqZPA8+rIxMaQ0xXzIkGP8Gj2qUaP1UR7uhJ1VD8lUCpzCg==}
 
+  process-warning@6.0.0:
+    resolution: {integrity: sha512-tyNk6jHeLvTGc6Qk8vbdrIqXl4jEMcWsURIFxOBj6sIXEahHAb/GXRrbLF3aCIFzhTduQm1MoEfjbRDI79VSOw==}
+
   prom-client@15.1.3:
     resolution: {integrity: sha512-6ZiOBfCywsD4k1BN9IX0uZhF+tJkV8q8llP64G5Hajs4JOeVLPCwpPVcpXy3BwYiUGgyJzsJJQeOIv7+hDSq8g==}
     engines: {node: ^16 || ^18 || >=20}
@@ -2351,6 +2366,9 @@ packages:
 
   set-cookie-parser@3.2.3:
     resolution: {integrity: sha512-bDO7NdAkLprNt3BNl3LAh0oVnOS5+WspzxOxiboo7vRIyTqj2pvFmNWYEFynSGQgpJ+7yG/9nc/aSG20UDBUpg==}
+
+  set-cookie-parser@4.0.0:
+    resolution: {integrity: sha512-B7qK2v4dYyZCwpvJceZHlx6b40AFv6LvNq8btHNERdMrBArAOiwnD5s9gGrKctQiSNpp/D8v8OJpaEBtoSjLMA==}
 
   shebang-command@2.0.0:
     resolution: {integrity: sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==}
@@ -3119,6 +3137,8 @@ snapshots:
 
   '@fastify/deepmerge@3.2.4': {}
 
+  '@fastify/deepmerge@4.0.0': {}
+
   '@fastify/error@4.2.1': {}
 
   '@fastify/fast-json-stringify-compiler@5.2.0':
@@ -3697,12 +3717,12 @@ snapshots:
       '@platformatic/globals': 3.79.0
       '@watchable/unpromise': 1.0.2
 
-  '@platformatic/lavoratore-caposquadra@0.14.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)(fastify@5.12.8)':
+  '@platformatic/lavoratore-caposquadra@0.16.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)(fastify@5.12.8)':
     dependencies:
       '@platformatic/basic': 3.79.0
       '@platformatic/foundation': 3.79.0
       '@platformatic/globals': 3.79.0
-      '@platformatic/lavoratore': 0.14.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)(fastify@5.12.8)
+      '@platformatic/lavoratore': 0.16.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)(fastify@5.12.8)
     transitivePeerDependencies:
       - '@platformatic/sqlite-js-stream-paged-vfs'
       - bufferutil
@@ -3710,23 +3730,23 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@platformatic/lavoratore-replication@0.14.0':
+  '@platformatic/lavoratore-replication@0.16.0':
     dependencies:
       '@aws-sdk/client-s3': 3.1171.0
       '@platformatic/basic': 3.79.0
       '@platformatic/foundation': 3.79.0
       '@platformatic/globals': 3.79.0
-      '@platformatic/sqlite-js-stream': 0.7.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)
-      '@platformatic/sqlite-js-stream-paged-vfs': 0.7.0
-      '@platformatic/sqlite-js-stream-pg': 0.7.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)
-      '@platformatic/sqlite-js-stream-s3': 0.7.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)
+      '@platformatic/sqlite-js-stream': 0.10.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)
+      '@platformatic/sqlite-js-stream-paged-vfs': 0.10.0
+      '@platformatic/sqlite-js-stream-pg': 0.10.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)
+      '@platformatic/sqlite-js-stream-s3': 0.10.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)
       postgres: 4.1.1
     transitivePeerDependencies:
       - bufferutil
       - supports-color
       - utf-8-validate
 
-  '@platformatic/lavoratore@0.14.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)(fastify@5.12.8)':
+  '@platformatic/lavoratore@0.16.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)(fastify@5.12.8)':
     dependencies:
       '@aws-sdk/client-s3': 3.1171.0
       '@iarna/toml': 2.2.5
@@ -3735,12 +3755,13 @@ snapshots:
       '@platformatic/foundation': 3.79.0
       '@platformatic/generators': 3.79.0
       '@platformatic/globals': 3.79.0
-      '@platformatic/sqlite-js-stream': 0.7.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)
+      '@platformatic/sqlite-js-stream': 0.10.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)
       ajv: 8.20.0
       capnweb: 0.13.1
       iovalkey: 0.4.0
       json5: 2.2.3
-      light-my-request: 6.8.1
+      light-my-request: 7.0.2
+      mnemonist: 0.40.8
       postgres: 4.1.1
       ws: 8.23.0
     transitivePeerDependencies:
@@ -3810,52 +3831,52 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@platformatic/sqlite-js-stream-paged-vfs-darwin-arm64@0.7.0':
+  '@platformatic/sqlite-js-stream-paged-vfs-darwin-arm64@0.10.0':
     optional: true
 
-  '@platformatic/sqlite-js-stream-paged-vfs-darwin-x64@0.7.0':
+  '@platformatic/sqlite-js-stream-paged-vfs-darwin-x64@0.10.0':
     optional: true
 
-  '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-gnu@0.7.0':
+  '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-gnu@0.10.0':
     optional: true
 
-  '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-musl@0.7.0':
+  '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-musl@0.10.0':
     optional: true
 
-  '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-gnu@0.7.0':
+  '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-gnu@0.10.0':
     optional: true
 
-  '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-musl@0.7.0':
+  '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-musl@0.10.0':
     optional: true
 
-  '@platformatic/sqlite-js-stream-paged-vfs@0.7.0':
+  '@platformatic/sqlite-js-stream-paged-vfs@0.10.0':
     optionalDependencies:
-      '@platformatic/sqlite-js-stream-paged-vfs-darwin-arm64': 0.7.0
-      '@platformatic/sqlite-js-stream-paged-vfs-darwin-x64': 0.7.0
-      '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-gnu': 0.7.0
-      '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-musl': 0.7.0
-      '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-gnu': 0.7.0
-      '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-musl': 0.7.0
+      '@platformatic/sqlite-js-stream-paged-vfs-darwin-arm64': 0.10.0
+      '@platformatic/sqlite-js-stream-paged-vfs-darwin-x64': 0.10.0
+      '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-gnu': 0.10.0
+      '@platformatic/sqlite-js-stream-paged-vfs-linux-arm64-musl': 0.10.0
+      '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-gnu': 0.10.0
+      '@platformatic/sqlite-js-stream-paged-vfs-linux-x64-musl': 0.10.0
 
-  '@platformatic/sqlite-js-stream-pg@0.7.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)':
+  '@platformatic/sqlite-js-stream-pg@0.10.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)':
     dependencies:
-      '@platformatic/sqlite-js-stream': 0.7.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)
+      '@platformatic/sqlite-js-stream': 0.10.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)
       postgres: 4.1.1
     transitivePeerDependencies:
       - '@platformatic/sqlite-js-stream-paged-vfs'
 
-  '@platformatic/sqlite-js-stream-s3@0.7.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)':
+  '@platformatic/sqlite-js-stream-s3@0.10.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)':
     dependencies:
       '@aws-sdk/client-s3': 3.1171.0
-      '@platformatic/sqlite-js-stream': 0.7.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)
+      '@platformatic/sqlite-js-stream': 0.10.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)
     transitivePeerDependencies:
       - '@platformatic/sqlite-js-stream-paged-vfs'
 
-  '@platformatic/sqlite-js-stream@0.7.0(@platformatic/sqlite-js-stream-paged-vfs@0.7.0)':
+  '@platformatic/sqlite-js-stream@0.10.0(@platformatic/sqlite-js-stream-paged-vfs@0.10.0)':
     dependencies:
       lz4js: 0.2.0
     optionalDependencies:
-      '@platformatic/sqlite-js-stream-paged-vfs': 0.7.0
+      '@platformatic/sqlite-js-stream-paged-vfs': 0.10.0
 
   '@platformatic/telemetry@3.79.0':
     dependencies:
@@ -4847,6 +4868,13 @@ snapshots:
       process-warning: 5.1.1
       set-cookie-parser: 3.2.3
 
+  light-my-request@7.0.2:
+    dependencies:
+      '@fastify/deepmerge': 4.0.0
+      cookie: 2.0.2
+      process-warning: 6.0.0
+      set-cookie-parser: 4.0.0
+
   locate-path@6.0.0:
     dependencies:
       p-locate: 5.0.0
@@ -4889,6 +4917,10 @@ snapshots:
 
   minimist@1.2.8: {}
 
+  mnemonist@0.40.8:
+    dependencies:
+      obliterator: 2.0.5
+
   module-details-from-path@1.0.4: {}
 
   ms@2.1.3: {}
@@ -4930,6 +4962,8 @@ snapshots:
     dependencies:
       path-key: 4.0.0
       unicorn-magic: 0.3.0
+
+  obliterator@2.0.5: {}
 
   obug@3.0.0: {}
 
@@ -5080,6 +5114,8 @@ snapshots:
 
   process-warning@5.1.1: {}
 
+  process-warning@6.0.0: {}
+
   prom-client@15.1.3:
     dependencies:
       '@opentelemetry/api': 1.10.0
@@ -5198,6 +5234,8 @@ snapshots:
   semver@7.8.6: {}
 
   set-cookie-parser@3.2.3: {}
+
+  set-cookie-parser@4.0.0: {}
 
   shebang-command@2.0.0:
     dependencies:
