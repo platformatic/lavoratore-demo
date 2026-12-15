@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "wattpm dev",
     "start": "wattpm start",
+    "start:local": "wattpm lavoratore-demo:durable-objects:apply && wattpm start",
     "lint": "eslint",
     "lint:fix": "eslint --fix"
   },

@@ -1,8 +1,15 @@
 # lavoratore-demo
 
-Demo of [`@platformatic/lavoratore`](https://github.com/platformatic/lavoratore) Durable Objects placed across
-several Watt instances with [`@platformatic/coordinator`](https://github.com/platformatic/coordinator), running in
-a local Kubernetes cluster managed by [`desk`](https://github.com/platformatic/desk), with ICC as the control panel.
+Run Cloudflare Durable Objects across Kubernetes pods with [Lavoratore](https://github.com/platformatic/lavoratore)
+and Watt. Use [desk](https://github.com/platformatic/desk) to deploy the demo to a local cluster and ICC to
+see which pod owns each object.
+
+## Running on Kubernetes with desk
+
+Follow the [step-by-step walkthrough](DEMO.md) to set up the cluster and try the demo. If you already have
+a cluster, check the [prerequisites](#kubernetes-prerequisites) and [deploy the demo](#deploy).
+
+You can also [run the demo locally](#running-locally) without Kubernetes or ICC.
 
 One Watt application, `lavoratore-demo`, is deployed with N replicas. Every pod is a *member* of the application: it can
 receive any request, and forwards calls to the pod owning each object over a Cap'n Web session on WebSocket.
@@ -10,8 +17,6 @@ Ownership is stored in Valkey by `@platformatic/coordinator`, and every object d
 so when a pod dies its objects move to another pod with their data. ICC orders the versions of the application: a
 new deploy is promoted, the previous one is drained, and its objects move to the new pods. The Durable Objects page
 of ICC shows the classes, the versions with their pods, and the objects each pod holds.
-
-To run the demo step by step, from an empty machine to the agent, see [DEMO.md](DEMO.md).
 
 ```mermaid
 flowchart TB
@@ -85,9 +90,6 @@ lavoratore-demo/
 └── docs/                       # design notes
 ```
 
-The lavoratore packages are private on npm: installing them, locally or in the image build, needs an npm account
-which is a member of the `@platformatic` organization.
-
 `AgentSession` runs an AI agent inside a Durable Object with
 [`@earendil-works/pi-durable`](https://github.com/earendil-works/pi/tree/main/packages/durable): every model turn, tool
 call and task checkpoint is committed to the object's storage before it is shown, and the object's alarm wakes the
@@ -122,7 +124,7 @@ lavoratore, so it is placed, replicated and moved like the other objects; no bro
 `queue` handler of the Worker, runs on the pod owning the queue, and logs every delivery in the `JobLog` object.
 Failing jobs are retried twice, then move to the `jobs-dlq` dead letter queue.
 
-## Prerequisites
+## Kubernetes prerequisites
 
 - The `desk` CLI, with the `.env` variables of its `development` profile (`ICC_REPO`, `MACHINIST_REPO`,
   `WORKFLOW_REPO`, the GitHub OAuth login); see [DEMO.md](DEMO.md#1-set-up-the-cluster).
@@ -169,12 +171,11 @@ deployment which changes it (a class added, renamed with `"state": "renamed"` or
 must be applied once to take effect: until then its pods serve none of the classes, and older deployments can never
 undo its changes.
 
-Under ICC, as in the cluster of this demo, nothing has to be run: the promotion of a version applies its classes,
-in the order of the approvals of ICC, on the first deploy and on the next ones.
+ICC applies the classes automatically when it promotes a version. When [running locally](#running-locally),
+`npm run start:local` applies them before starting Watt.
 
-Without ICC, i.e. [running locally](#running-locally) or in a cluster where nothing orders the deployments,
-`wattpm lavoratore-demo:durable-objects:apply` applies them, run once per deployment before its rollout, for
-example as a Kubernetes Job. From an image built by desk:
+For a Kubernetes cluster without ICC, run `wattpm lavoratore-demo:durable-objects:apply` once per deployment
+before the rollout. This example runs a temporary pod using the image built by desk.
 
 ```sh
 IMAGE=$(kubectl --context k3d-plt-development -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \
@@ -185,8 +186,47 @@ kubectl --context k3d-plt-development -n platformatic run do-apply --rm -i --res
 
 Once ICC has ordered the deployments of an application, the command needs the generation of an approval
 (`--approval`), so it is not a way around ICC. `durable-objects:status` instead of `apply` shows the classes and
-what a configuration would change. The applications in `watt.json` set `config` explicitly: wattpm needs it to
-run the commands of an application.
+what a configuration would change.
+
+## Running locally
+
+You'll need Node.js 24.15.0 or later and Docker. While the Lavoratore packages are private, run
+`npm login` with an account that belongs to the `@platformatic` organization.
+
+### Terminal 1 - Start the demo
+
+From the repository root, start Valkey and Postgres, install the dependencies and copy the local settings.
+
+```sh
+docker run -d --name valkey -p 127.0.0.1:6379:6379 valkey/valkey:8
+docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 postgres:16
+npm install
+cp .env.sample .env
+```
+
+Once Valkey and Postgres are ready, start the demo.
+
+```sh
+npm run start:local
+```
+
+This registers the [Durable Object classes](#durable-object-classes) before starting Watt. Use the same
+command to restart the demo. If registration fails, Watt won't start.
+
+Open the [dashboard](http://127.0.0.1:3042/) and try incrementing a counter. Leave this terminal running.
+
+### Terminal 2 - Add a second instance (optional)
+
+To see how two Watt instances share the same objects, open a second terminal in the same repository
+and run the following command. The first instance already registered the classes, so the second
+can use `npm start` with its own ports and local storage.
+
+```sh
+PLT_INSTANCE_ID=local-2 PORT=3052 PLT_DO_PORT=3053 PLT_METRICS_PORT=9091 PLT_DO_STORAGE_PATH=/tmp/do-2 npm start
+```
+
+Open the [second dashboard](http://127.0.0.1:3052/). Both dashboards show the same members and objects.
+Either instance can receive a request and forward it to the owner.
 
 ## Dashboard
 
@@ -591,27 +631,6 @@ or through the Vercel AI Gateway with the key above, `PLT_CODER_PROVIDER=gateway
 the panel shows under **Reasoning**. OpenAI summarizes at its discretion, more often with a high effort, which is
 the default here: `PLT_CODER_REASONING_EFFORT` sets another one (`low`, `medium`, `high`, `xhigh`) or `none` to
 leave the model's defaults. The `script` route only affects the scripted model.
-
-## Running locally
-
-Two instances on one machine, against a local Valkey and Postgres:
-
-```sh
-docker run -d --name valkey -p 6379:6379 valkey/valkey:8
-docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
-
-npm install
-cp .env.sample .env   # the defaults match the two containers above
-npx wattpm lavoratore-demo:durable-objects:apply   # once, and again when the exports change
-
-PLT_INSTANCE_ID=local-1 PORT=3042 PLT_DO_PORT=3043 PLT_METRICS_PORT=9090 PLT_DO_STORAGE_PATH=/tmp/do-1 npx wattpm start
-PLT_INSTANCE_ID=local-2 PORT=3052 PLT_DO_PORT=3053 PLT_METRICS_PORT=9091 PLT_DO_STORAGE_PATH=/tmp/do-2 npx wattpm start
-```
-
-Then open `http://127.0.0.1:3042/` or `http://127.0.0.1:3052/`: both show the same members and objects. The apply
-command is needed locally too, since the `coordinator` placement only allows `apply: command` (see
-[Durable Object classes](#durable-object-classes)); instances started before it answer
-`PLT_LAVORATORE_DO_UNAVAILABLE` until it runs.
 
 ## Configuration
 
