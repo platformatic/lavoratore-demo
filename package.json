@@ -17,7 +17,7 @@
     "@ai-sdk/gateway": "^4.0.143",
     "@ai-sdk/openai": "^4.0.115",
     "@ai-sdk/provider": "^4.0.37",
-    "@cloudflare/computer": "0.11.1",
+    "@cloudflare/computer": "0.11.6",
     "@earendil-works/chord": "1.5.2",
     "@earendil-works/pi-ai": "1.5.2",
     "@earendil-works/pi-durable": "1.5.2",
