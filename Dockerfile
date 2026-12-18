@@ -1,5 +1,5 @@
 # Lavoratore needs Node.js >= 24.15 (node:sqlite run-time limits)
-FROM node:24-slim
+FROM node:26-slim
 
 ENV APP_HOME=/home/app/node/
 
