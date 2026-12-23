@@ -12,6 +12,13 @@
         "@platformatic/*"
       ],
       "minimumReleaseAge": null
+    },
+    {
+      "groupName": "Agents SDK and pi packages",
+      "matchPackageNames": [
+        "agents",
+        "@earendil-works/*"
+      ]
     }
   ]
 }
