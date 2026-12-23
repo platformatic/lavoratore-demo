@@ -11,7 +11,7 @@ WORKDIR $APP_HOME
 
 COPY ./ ./
 
-RUN npm install --omit=dev
+RUN npm ci --omit=dev
 
 EXPOSE 3042
 EXPOSE 3043
