@@ -81,7 +81,7 @@ the object.
    the existing objects to them, a few per round: watch the Objects table, or the pods of the version in the
    Deployments tab of ICC. New counters keep going to the least loaded member, which is not always a new pod.
 
-The [README tests](README.md#tests) give the same scenarios as `curl` commands, with what to expect.
+[Tests 1 to 6](docs/tests.md#1-single-owner) give the same scenarios as `curl` commands, with what to expect.
 
 ## 4. Agent demo with pi-durable
 
@@ -107,15 +107,11 @@ By default the model is pi's faux provider: no API key is needed, and you script
    conversation as a new message, from whichever pod owns the object then, and the agent answers it. You can also
    ask in your own words, for example "remind me in two minutes to check the counter alpha".
 
-### Using a real model
+With a [real model](docs/reference.md#using-a-real-model), ask for example "increment the counter alpha twice" to
+see the tool calls. The script only drives the faux model; to show the failover, delete the owner pod while a long
+answer is being written.
 
-Deploy with an env file holding the provider and its key, as in
-[A real model for the agents](#optional-a-real-model-for-the-agents): `PLT_AGENT_PROVIDER`, `PLT_AGENT_MODEL` and
-the key of the provider.
-
-For Anthropic directly use `PLT_AGENT_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`, for OpenAI `openai` with
-`OPENAI_API_KEY`. With a real model, ask for example "increment the counter alpha twice" to see the tool calls. The
-script only drives the faux model; to show the failover, delete the owner pod while a long answer is being written.
+With `curl`: [tests 8 to 10](docs/tests.md#8-agent-conversation).
 
 ## 5. WebSockets demo
 
@@ -134,6 +130,8 @@ The Chat panel joins a `Chat` room, a Durable Object which accepts WebSockets wi
 In ICC, the Durable Objects page lists the room under its pod and under the `Chat` namespace, with its open
 WebSockets: `ACTIVE` while messages flow, `HIBERNATED` once it was evicted with the WebSockets still open.
 
+With `curl` and Node.js: [test 11](docs/tests.md#11-websockets-and-hibernation).
+
 ## 6. Queues demo
 
 The Jobs panel sends jobs to the `jobs` queue. The queue is stored in a Durable Object, shown as `Queue` in the
@@ -145,6 +143,8 @@ Objects table, and its consumer runs on the pod owning it, 5 jobs per batch.
 3. **Failover.** Send 40 jobs of 500 ms and delete the pod shown in "Ran on" while they run. The remaining jobs run
    on another pod and all 40 end `done`. The batch in flight may run twice, counted as duplicates: delivery is at
    least once.
+
+With `curl`: [test 12](docs/tests.md#12-queues).
 
 ## 7. Coder demo with the Codex harness
 
@@ -174,15 +174,13 @@ No pi is involved. By default the model is scripted, so no API key is needed.
    the other objects of the pod are untouched.
 
 The `/agents/coder/<name>` route serves the harness's own WebSocket protocol, which replays the events of an
-operation and then tails it; test 17 of the README shows it from Node.js.
+operation and then tails it; [test 17](docs/tests.md#17-coder-replay) shows it from Node.js.
 
-### Using a real model
+With a [real model](docs/reference.md#using-a-real-model) the script row disappears; ask, for example, "write a
+haiku about durable objects to /codex/result.txt, read it back, then increment the counter named haiku and tell me
+its value": the model's reasoning, the three tool calls and the answer arrive as the turn runs.
 
-`PLT_CODER_PROVIDER=openai`, `anthropic` or `gateway` with `PLT_CODER_MODEL` and the provider's key, in the same env
-file as the agent's (see above); for OpenAI through the gateway, `PLT_CODER_PROVIDER=gateway` and
-`PLT_CODER_MODEL=openai/gpt-6-sol`. The script row disappears; ask, for example, "write a haiku about durable
-objects to /codex/result.txt, read it back, then increment the counter named haiku and tell me its value": the
-model's reasoning, the three tool calls and the answer arrive as the turn runs.
+With `curl`: [tests 13 to 19](docs/tests.md#13-coder-turn-and-reactivation).
 
 ## 8. A new version with ICC
 
@@ -203,7 +201,8 @@ A deploy is a new version, and ICC moves the Durable Objects to it. Open ICC at 
 4. **The previous version** keeps its pods for a while, with no object, in case of a rollback, then ICC expires
    it: it shows as `EXPIRED`, and its workload is scaled to zero.
 
-With `curl`, the same check is the value and the member of a counter before and after the deploy:
+With `curl`, the same check is the value and the member of a counter before and after the deploy
+([test 7](docs/tests.md#7-new-version)):
 
 ```sh
 curl -sk https://lavoratore-demo.plt/counter/alpha/read | jq '{value, member}'
@@ -211,35 +210,8 @@ curl -sk https://lavoratore-demo.plt/counter/alpha/read | jq '{value, member}'
 
 ## Optional: a real model for the agents
 
-Without any key the two agents of the demo answer from a script: the faux model of pi for the agent of step 4, a
-scripted model for the Coder of step 7. To talk to a real model, put the provider and its key in an env file
-outside the repository, for example `~/lavoratore-agent.env`:
-
-```sh
-# The agent of step 4, through the Vercel AI Gateway
-PLT_AGENT_PROVIDER=vercel-ai-gateway
-PLT_AGENT_MODEL=anthropic/claude-sonnet-5.5
-# The Coder of step 7, through the same gateway
-PLT_CODER_PROVIDER=gateway
-PLT_CODER_MODEL=openai/gpt-6-sol
-AI_GATEWAY_API_KEY=...
-```
-
-and pass it to the deploy:
-
-```sh
-desk deploy --profile desk/lavoratore-demo.yaml --dir . --hostname lavoratore-demo.plt \
-  --min-replicas 3 --max-replicas 6 --envfile ~/lavoratore-agent.env
-```
-
-Each deploy is a new version, so the conversations and the other objects move to it and continue with the real
-model. Set only the agent's variables, or only the Coder's, to leave the other one scripted. The providers
-without a gateway, and what changes in the steps with a real model, are in [step 4](#using-a-real-model) and
-[step 7](#using-a-real-model-1). Check which model answers with:
-
-```sh
-curl -sk https://lavoratore-demo.plt/info | jq '{agentProvider, coderProvider}'
-```
+Without any key the two agents of the demo answer from a script. To talk to a real model, deploy with an env file
+holding the provider and its key: see [Using a real model](docs/reference.md#using-a-real-model).
 
 ## Cleaning up
 
