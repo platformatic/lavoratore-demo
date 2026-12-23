@@ -1,0 +1,4 @@
+# Settings for pnpm, which Renovate uses to update pnpm-lock.yaml. pnpm rejects packages published in the last day;
+# the Platformatic ones are used as soon as they are released.
+minimumReleaseAgeExclude:
+  - '@platformatic/*'
