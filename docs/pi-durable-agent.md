@@ -27,7 +27,7 @@ From the Cloudflare adapter in `@earendil-works/chord/sqlite/cloudflare` and the
 | `blockConcurrencyWhile()` in the constructor | yes | |
 | `ctx.abort()` on a failed alarm write | yes | resets the instance |
 | `SELECT changes()` after a write | yes | plain SQLite |
-| Node.js 22.19 or newer | yes | the image runs Node 24 |
+| Node.js 22.19 or newer | yes | the image runs Node 26 |
 
 The storage limits lavoratore enforces are Cloudflare's, and pi-durable's own test suite runs under them. Nothing in
 the list needs a change in lavoratore. Two things to verify early, since they are platform detection rather than
