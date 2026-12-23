@@ -9,6 +9,7 @@ docs
 README.md
 TASKS.md
 LICENSE
+NOTICE
 eslint.config.js
 .gitignore
 .env

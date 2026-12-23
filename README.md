@@ -155,7 +155,8 @@ Run both from the repository root. `desk deploy` deploys to your current kube co
 `kubectl config current-context` prints `k3d-plt-lavoratore-demo` first.
 
 The dashboard is at `https://lavoratore-demo.plt/` (self-signed certificate), and the application is listed in ICC
-at `https://icc.plt`, where the **Demo Login** button logs you in. Without `--hostname` the application is served at `https://svcs.gw.plt/lavoratore-demo/`.
+at `https://icc.plt`, where the **Demo Login** button logs you in. Without `--hostname` the application is served
+at `https://svcs.gw.plt/lavoratore-demo/`.
 
 The profile enables the skew protection of ICC, under which every deploy creates a new version with
 its own workload, named after the image tag (`lavoratore-demo-<tag>`, or `lavoratore-demo-<version>` with
@@ -680,4 +681,6 @@ npm run lint
 
 ## License
 
-Apache 2.0
+[Apache 2.0](LICENSE). See [NOTICE](NOTICE) for attribution. The Codex harness in
+`services/lavoratore-demo/src/coder/vendor/` is third-party code under its own licenses, MIT and Apache 2.0, kept
+next to it.
