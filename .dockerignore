@@ -4,6 +4,7 @@ node_modules
 .lavoratore
 **/.lavoratore
 *.log
+desk
 docs
 README.md
 TASKS.md

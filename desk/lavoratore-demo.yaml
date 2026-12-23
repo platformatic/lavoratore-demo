@@ -1,0 +1,100 @@
+version: 4
+
+description: |
+  The local cluster of lavoratore-demo: the released, public images of ICC, Machinist and the Workflow service, with
+  the demo login of ICC. Nothing has to be checked out or configured.
+
+# The cluster is named after this file: plt-lavoratore-demo, with the kube context k3d-plt-lavoratore-demo
+cluster:
+  namespaces:
+    - platformatic
+
+  # This is the cluster provider key
+  k3d:
+    nodes: 1
+
+# Define the charts to be installed in your cluster
+dependencies:
+  prometheus-community/prometheus-adapter:
+    # When set to false, the _overrides.yaml_ file in the chart directory is
+    # ignored
+    plt_defaults: true
+  prometheus-community/kube-prometheus-stack:
+    plt_defaults: true
+  cloudpirates/postgres:
+    plt_defaults: true
+  cloudpirates/valkey:
+    plt_defaults: true
+
+# The Platformatic services, from their public images. These are the versions the demo was tested with.
+platformatic:
+  services:
+    icc:
+      image:
+        tag: "v3.22.0"
+        repository: "platformatic/intelligent-command-center"
+
+      resources:
+        limits:
+          memory: "4Gi"
+          cpu: "2"
+        requests:
+          memory: "2Gi"
+          cpu: "2"
+
+      features:
+        cache_recommendations:
+          enable: false
+        risk_service_dump:
+          enable: false
+        ffc:
+          enable: false
+        skew_protection:
+          enable: true
+          auto_cleanup: false              # Keep expired Deployments/Services for inspection
+          http_grace_period_ms: 30000      # 30s for e2e testing
+          http_max_alive_ms: 180000        # 3 min for e2e testing
+          workflow_grace_period_ms: 300000  # 5 min for demo
+          workflow_max_alive_ms: 900000    # 15 min for demo
+          check_interval_ms: 10000         # 10 seconds
+          traffic_window_ms: 30000         # 30 seconds for e2e testing
+          cookie_max_age: 43200            # 12h in seconds (keep default)
+          default_routing_mode: query       # query | cookie; per-app override in ICC settings
+        icc_jobs:
+          enable: true
+
+      # The demo login: the login page of ICC has a "Demo Login" button, which asks for no account
+      login_methods:
+        demo:
+          enable: true
+        google:
+          enable: false
+        github:
+          enable: false
+
+      # Set the ICC log level
+      log_level: info
+
+      # Fixed, public values: fit for a local cluster only
+      secrets:
+        icc_session: "nqS4bQDlFNZfd1PtLwbkCDEgJiozzxRuyslNPtSSdeQ="
+        control_plane_keys: "iUIz122f2Kh49Q2PvGxJWuajJRm8B0TZ7orfGbf29LA="
+        user_manager_session: "XnlPIbATw2x/7xIX304esO9qKuCZLR3HOa8wTF6O3pc="
+
+    machinist:
+      image:
+        tag: "v2.5.0"
+        repository: "platformatic/machinist"
+
+      features:
+        event_export:
+          enable: false
+
+      log_level: info
+
+    workflow:
+      image:
+        tag: "0.7.1"
+        repository: "platformatic/workflow"
+
+      log_level: info

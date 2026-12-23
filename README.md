@@ -73,6 +73,7 @@ lavoratore-demo/
 ├── .env.sample                 # variables for running locally
 ├── package.json                # lavoratore, caposquadra, replication, pi-durable, the Agents SDK, runtime; lint
 ├── watt.json                   # the Watt instance: the three applications below
+├── desk/lavoratore-demo.yaml   # the desk profile of the local cluster
 ├── services/
 │   ├── lavoratore-demo/        # the Worker
 │   │   ├── watt.json           # Durable Objects placement, storage and replication
@@ -127,8 +128,9 @@ Failing jobs are retried twice, then move to the `jobs-dlq` dead letter queue.
 
 ## Kubernetes prerequisites
 
-- The `desk` CLI, with the `.env` variables of its `development` profile (`ICC_REPO`, `MACHINIST_REPO`,
-  `WORKFLOW_REPO`, the GitHub OAuth login); see [DEMO.md](DEMO.md#1-set-up-the-cluster).
+- The [desk](https://github.com/platformatic/desk#setup) CLI. The cluster is created from the profile of this
+  repository, `desk/lavoratore-demo.yaml`: the released images of ICC, Machinist and the Workflow service, with
+  the demo login of ICC, so nothing has to be checked out or set in desk's `.env`.
 - Docker, k3d, kubectl and Helm (`desk doctor`).
 - `/etc/hosts` entries for `icc.plt` and `svcs.gw.plt` (see the desk README).
 
@@ -143,18 +145,19 @@ Add the demo hostname to `/etc/hosts`, next to the desk ones:
 Then:
 
 ```sh
-desk cluster up --profile development
+desk cluster up --profile desk/lavoratore-demo.yaml
 
-desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-replicas 3 --max-replicas 6
+desk deploy --profile desk/lavoratore-demo.yaml --dir . --hostname lavoratore-demo.plt \
+  --min-replicas 3 --max-replicas 6
 ```
 
-Run `desk deploy` from the repository root. It deploys to your current kube context: check that
-`kubectl config current-context` prints `k3d-plt-development` first.
+Run both from the repository root. `desk deploy` deploys to your current kube context: check that
+`kubectl config current-context` prints `k3d-plt-lavoratore-demo` first.
 
 The dashboard is at `https://lavoratore-demo.plt/` (self-signed certificate), and the application is listed in ICC
-at `https://icc.plt`. Without `--hostname` the application is served at `https://svcs.gw.plt/lavoratore-demo/`.
+at `https://icc.plt`, where the **Demo Login** button logs you in. Without `--hostname` the application is served at `https://svcs.gw.plt/lavoratore-demo/`.
 
-The `development` profile enables the skew protection of ICC, under which every deploy creates a new version with
+The profile enables the skew protection of ICC, under which every deploy creates a new version with
 its own workload, named after the image tag (`lavoratore-demo-<tag>`, or `lavoratore-demo-<version>` with
 `--version`), and keeps the previous one running for a while. ICC orders the versions for the Durable Objects: it
 promotes the pods of the version it activates, from then on the only ones receiving objects, and drains the
@@ -175,9 +178,9 @@ For a Kubernetes cluster without ICC, run `wattpm lavoratore-demo:durable-object
 before the rollout. This example runs a temporary pod using the image built by desk.
 
 ```sh
-IMAGE=$(kubectl --context k3d-plt-development -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \
+IMAGE=$(kubectl --context k3d-plt-lavoratore-demo -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \
   --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].spec.template.spec.containers[0].image}')
-kubectl --context k3d-plt-development -n platformatic run do-apply --rm -i --restart=Never --image=$IMAGE \
+kubectl --context k3d-plt-lavoratore-demo -n platformatic run do-apply --rm -i --restart=Never --image=$IMAGE \
   --env=PLT_INSTANCE_ID=do-apply --command -- npx wattpm lavoratore-demo:durable-objects:apply
 ```
 
@@ -288,7 +291,7 @@ BASE='https://lavoratore-demo.plt'
 ```
 
 The `kubectl` commands use your current context: check that `kubectl config current-context` prints
-`k3d-plt-development` first. If the demo was deployed with [credentials](#access), add `-u <user>:<password>` to
+`k3d-plt-lavoratore-demo` first. If the demo was deployed with [credentials](#access), add `-u <user>:<password>` to
 the `curl` commands.
 
 ### 1. Single owner
@@ -607,8 +610,8 @@ AI_GATEWAY_API_KEY=...
 ```
 
 ```sh
-desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-replicas 3 --max-replicas 6 \
-  --envfile ~/lavoratore-agent.env
+desk deploy --profile desk/lavoratore-demo.yaml --dir . --hostname lavoratore-demo.plt \
+  --min-replicas 3 --max-replicas 6 --envfile ~/lavoratore-agent.env
 ```
 
 Anthropic directly: `PLT_AGENT_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`; OpenAI: `openai` with `OPENAI_API_KEY`.

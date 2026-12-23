@@ -1,103 +1,53 @@
 # Running the demo
 
-How to start a local cluster, deploy the demo with [desk](https://github.com/platformatic/desk), and run its
-scenarios: Durable Objects placed across pods, an AI agent running inside a Durable Object with pi-durable, a chat
-room on hibernating WebSockets, a queue, the Codex harness of the Cloudflare Agents SDK inside a Durable Object, and
-a new version deployed with ICC, which moves the objects to it. For what the demo is and how it works, see the
+How to start a local cluster, deploy the demo and run its scenarios. For what the demo is and how it works, see the
 [README](README.md).
 
 ## 1. Set up the cluster
 
-The demo runs on a local k3d cluster created by [desk](https://github.com/platformatic/desk) with its `development`
-profile, which installs ICC, Machinist and the Workflow service with hot reload, plus Valkey and Postgres.
-
-1. Install desk and its prerequisites (Docker, k3d, kubectl, Helm): follow the
-   [desk Setup](https://github.com/platformatic/desk#setup) and check with `desk doctor`.
-2. Fill desk's `.env` from its `.env.sample`. The `development` profile needs:
-   - `ICC_REPO`, `MACHINIST_REPO` and `WORKFLOW_REPO`: your local checkouts, mounted with hot reload.
-   - `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_VALID_EMAILS`: the login to ICC.
-3. Add the desk hostnames to `/etc/hosts`, as listed in the [desk Setup](https://github.com/platformatic/desk#setup),
+1. Install [desk](https://github.com/platformatic/desk#setup) and its prerequisites (Docker, k3d, kubectl, Helm),
+   and check with `desk doctor`.
+2. Add the desk hostnames to `/etc/hosts`, as listed in the [desk Setup](https://github.com/platformatic/desk#setup),
    plus the one of the demo:
    ```
    127.0.0.1 lavoratore-demo.plt
    ```
-4. Start the cluster:
+3. Start the cluster, from the root of this repository:
    ```sh
-   desk cluster up --profile development
+   desk cluster up --profile desk/lavoratore-demo.yaml
    ```
-   It takes several minutes and ends with `ICC ready`. ICC is then at `https://icc.plt` (self-signed certificate).
-   See the [development profile](https://github.com/platformatic/desk#development-profile) for details.
+   It takes several minutes and ends with `ICC ready`.
+
+The [profile](desk/lavoratore-demo.yaml) installs the released images of ICC, Machinist and the Workflow service,
+plus Valkey and Postgres.
 
 ## 2. Deploy the demo
 
-From the root of this repository:
+desk deploys to your current kube context, so check it first. From the root of this repository:
 
 ```sh
-desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-replicas 3 --max-replicas 6
+kubectl config current-context   # must print k3d-plt-lavoratore-demo
+desk deploy --profile desk/lavoratore-demo.yaml --dir . --hostname lavoratore-demo.plt \
+  --min-replicas 3 --max-replicas 6
 ```
 
-- The `development` profile enables the skew protection of ICC, so every deploy is a new version, with its own
-  workload: desk generates the version (`plt_...`) and names the workload after the image tag, for example
-  `lavoratore-demo-1795019545426`. `--version v1` gives it a name of your choice instead, and the workload
-  `lavoratore-demo-v1`; it changes nothing else.
-- ICC orders the versions of the Durable Objects: it promotes the pods of the version it activates, which makes
-  them serve the classes, and when a newer version is deployed it drains the previous one, whose objects move to
-  the new pods ([step 8](#8-a-new-version-with-icc)). No command has to be run for the classes, on the first deploy
-  or on the next ones.
-- desk deploys to your **current** kube context. `desk cluster up` makes `k3d-plt-development` current, but check
-  it before deploying, especially if your kubeconfig also has remote clusters:
-  ```sh
-  kubectl config current-context   # must print k3d-plt-development
-  ```
-
-Check that the three pods are up, are members, and serve the classes:
+Check that the three pods are running and serve the objects:
 
 ```sh
-kubectl --context k3d-plt-development -n platformatic get pods -l app.kubernetes.io/name=lavoratore-demo
-curl -sk https://lavoratore-demo.plt/members | jq '.members[] | select(.alive) | .memberId'
+kubectl --context k3d-plt-lavoratore-demo -n platformatic get pods -l app.kubernetes.io/name=lavoratore-demo
 curl -sk https://lavoratore-demo.plt/counter/alpha/increment | jq '{value, member}'
 ```
 
-The last command answers once ICC promoted the pods, shortly after they are ready; until then the calls to the
-objects fail.
+The call answers once ICC promoted the pods, shortly after they are ready.
 
-Open the dashboard at `https://lavoratore-demo.plt/`. The application also shows up in ICC at `https://icc.plt`,
-as the Watt `lavoratore-demo`: its **Durable Objects** page, the last entry of the sidebar of the Watt, lists the
-classes with their objects, storage and calls, the versions with their pods, and the objects each pod holds. Keep
-it open next to the dashboard while you run the steps below. It needs an `ICC_REPO` checkout with the Durable
-Objects page, which ICC 3.22.0 has, and `watt-extra` 1.22.0 or later, which the `Dockerfile` installs.
+Then open, accepting their self-signed certificates:
 
-### Optional: a real model for the agents
+- the dashboard of the demo, at `https://lavoratore-demo.plt/`;
+- ICC, at `https://icc.plt`: click **Demo Login**, open the Watt `lavoratore-demo`, then **Durable Objects**, the
+  last entry of its sidebar. The page lists the classes with their objects, the versions with their pods, and the
+  objects each pod holds.
 
-Without any key the two agents of the demo answer from a script: the faux model of pi for the agent of step 4, a
-scripted model for the Coder of step 7. To talk to a real model, put the provider and its key in an env file
-outside the repository, for example `~/lavoratore-agent.env`:
-
-```sh
-# The agent of step 4, through the Vercel AI Gateway
-PLT_AGENT_PROVIDER=vercel-ai-gateway
-PLT_AGENT_MODEL=anthropic/claude-sonnet-5.5
-# The Coder of step 7, through the same gateway
-PLT_CODER_PROVIDER=gateway
-PLT_CODER_MODEL=openai/gpt-6-sol
-AI_GATEWAY_API_KEY=...
-```
-
-and pass it to the deploy, now or later with the same command:
-
-```sh
-desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-replicas 3 --max-replicas 6 \
-  --envfile ~/lavoratore-agent.env
-```
-
-Each deploy is a new version, so the conversations and the other objects move to it and continue with the real
-model. Set only the agent's variables, or only the Coder's, to leave the other one scripted. The providers
-without a gateway, and what changes in the steps with a real model, are in [step 4](#using-a-real-model) and
-[step 7](#using-a-real-model-1). Check which model answers with:
-
-```sh
-curl -sk https://lavoratore-demo.plt/info | jq '{agentProvider, coderProvider}'
-```
+Keep both open while you run the steps below.
 
 ## 3. Durable Objects demo
 
@@ -115,16 +65,17 @@ the object.
 4. **Alarms.** **Schedule** the `clock` alarm, wait three seconds, click **Status**: it ran on the pod owning `clock`.
 5. **Failover.** Note the owner of `alpha` in the Objects table and delete that pod:
    ```sh
-   kubectl --context k3d-plt-development -n platformatic delete pod <owner of alpha>
+   kubectl --context k3d-plt-lavoratore-demo -n platformatic delete pod <owner of alpha>
    ```
    Click **Read** on `alpha` right away: the counter continues from its last value on another pod, restored from
    Postgres. The stopping pod hands its objects over to the others before it exits, so the calls do not wait for
    its member record to expire; the old pod shows as removed about 15 seconds later, and its replacement joins.
 6. **Scaling.** Scale from ICC, or scale the workload of the version you deployed:
    ```sh
-   DEPLOY=$(kubectl --context k3d-plt-development -n platformatic get deploy -l app.kubernetes.io/name=lavoratore-demo \
-     --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].metadata.name}')
-   kubectl --context k3d-plt-development -n platformatic scale deploy/$DEPLOY --replicas=5
+   DEPLOY=$(kubectl --context k3d-plt-lavoratore-demo -n platformatic get deploy \
+     -l app.kubernetes.io/name=lavoratore-demo --sort-by=.metadata.creationTimestamp \
+     -o jsonpath='{.items[-1:].metadata.name}')
+   kubectl --context k3d-plt-lavoratore-demo -n platformatic scale deploy/$DEPLOY --replicas=5
    ```
    The new pods join the Members panel within a few seconds. Within a minute or two the rebalancer moves some of
    the existing objects to them, a few per round: watch the Objects table, or the pods of the version in the
@@ -159,8 +110,8 @@ By default the model is pi's faux provider: no API key is needed, and you script
 ### Using a real model
 
 Deploy with an env file holding the provider and its key, as in
-[step 2](#optional-a-real-model-for-the-agents): `PLT_AGENT_PROVIDER`, `PLT_AGENT_MODEL` and the key of the
-provider.
+[A real model for the agents](#optional-a-real-model-for-the-agents): `PLT_AGENT_PROVIDER`, `PLT_AGENT_MODEL` and
+the key of the provider.
 
 For Anthropic directly use `PLT_AGENT_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`, for OpenAI `openai` with
 `OPENAI_API_KEY`. With a real model, ask for example "increment the counter alpha twice" to see the tool calls. The
@@ -258,8 +209,40 @@ With `curl`, the same check is the value and the member of a counter before and 
 curl -sk https://lavoratore-demo.plt/counter/alpha/read | jq '{value, member}'
 ```
 
+## Optional: a real model for the agents
+
+Without any key the two agents of the demo answer from a script: the faux model of pi for the agent of step 4, a
+scripted model for the Coder of step 7. To talk to a real model, put the provider and its key in an env file
+outside the repository, for example `~/lavoratore-agent.env`:
+
+```sh
+# The agent of step 4, through the Vercel AI Gateway
+PLT_AGENT_PROVIDER=vercel-ai-gateway
+PLT_AGENT_MODEL=anthropic/claude-sonnet-5.5
+# The Coder of step 7, through the same gateway
+PLT_CODER_PROVIDER=gateway
+PLT_CODER_MODEL=openai/gpt-6-sol
+AI_GATEWAY_API_KEY=...
+```
+
+and pass it to the deploy:
+
+```sh
+desk deploy --profile desk/lavoratore-demo.yaml --dir . --hostname lavoratore-demo.plt \
+  --min-replicas 3 --max-replicas 6 --envfile ~/lavoratore-agent.env
+```
+
+Each deploy is a new version, so the conversations and the other objects move to it and continue with the real
+model. Set only the agent's variables, or only the Coder's, to leave the other one scripted. The providers
+without a gateway, and what changes in the steps with a real model, are in [step 4](#using-a-real-model) and
+[step 7](#using-a-real-model-1). Check which model answers with:
+
+```sh
+curl -sk https://lavoratore-demo.plt/info | jq '{agentProvider, coderProvider}'
+```
+
 ## Cleaning up
 
 ```sh
-desk cluster down --profile development
+desk cluster down --profile desk/lavoratore-demo.yaml
 ```
