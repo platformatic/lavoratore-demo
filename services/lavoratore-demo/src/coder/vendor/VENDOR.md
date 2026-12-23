@@ -1,9 +1,9 @@
 # Vendored Codex harness
 
 Copied from [cloudflare/agents](https://github.com/cloudflare/agents), `examples/next/harnesses/codex`, at commit
-`46daba47a5f675aae42aa0514ce96437c804f3cd` (2026-11-11). The example is MIT licensed (`LICENSE`); its wasm kernel is
-derived from [openai/codex](https://github.com/openai/codex) under Apache-2.0 (`LICENSE-CODEX-APACHE-2.0`,
-`THIRD_PARTY_NOTICES.md`).
+`7c1ba9b967c8939749520642b5cd81ec31f6673b` (2026-12-22, `agents` 0.38.1). The example is MIT licensed (`LICENSE`);
+its wasm kernel is derived from [openai/codex](https://github.com/openai/codex) under Apache-2.0
+(`LICENSE-CODEX-APACHE-2.0`, `THIRD_PARTY_NOTICES.md`).
 
 Files:
 

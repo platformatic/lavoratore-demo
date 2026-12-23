@@ -209,7 +209,7 @@ export class Coder extends DurableObject {
 
     return {
       operation: await this.codex.snapshot(operationId),
-      run: sql.exec('SELECT state, attempt, status_message FROM cf_agents_task_runs WHERE run_id = ?', runId).toArray()[0] ?? null,
+      run: sql.exec('SELECT status, attempt, status_message FROM cf_agents_task_runs WHERE run_id = ?', runId).toArray()[0] ?? null,
       steps: sql.exec(
         'SELECT step_name, state, attempt, result IS NOT NULL AS has_result, error_message FROM cf_agents_task_steps WHERE run_id = ? ORDER BY created_at',
         runId
