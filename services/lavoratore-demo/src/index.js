@@ -242,7 +242,7 @@ function json (payload, status = 200) {
 
 // HTTP basic authentication, on when PLT_DEMO_USERNAME and PLT_DEMO_PASSWORD are both set: every request needs them,
 // the dashboard, the API and the WebSockets, which the browsers open with the credentials the page was loaded with.
-// Off otherwise, as when running the demo locally.
+// Off otherwise: the image sets neither, so the demo asks for nothing locally or on a local cluster.
 const credentials = process.env.PLT_DEMO_USERNAME && process.env.PLT_DEMO_PASSWORD
   ? digest(`${process.env.PLT_DEMO_USERNAME}:${process.env.PLT_DEMO_PASSWORD}`)
   : null

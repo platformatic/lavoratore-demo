@@ -69,6 +69,7 @@ The repository is the Watt application deployed to every pod; desk takes its nam
 ```
 lavoratore-demo/
 ├── Dockerfile
+├── DEMO.md                     # the step-by-step walkthrough
 ├── .env.sample                 # variables for running locally
 ├── package.json                # lavoratore, caposquadra, replication, pi-durable, the Agents SDK, runtime; lint
 ├── watt.json                   # the Watt instance: the three applications below
@@ -130,9 +131,6 @@ Failing jobs are retried twice, then move to the `jobs-dlq` dead letter queue.
   `WORKFLOW_REPO`, the GitHub OAuth login); see [DEMO.md](DEMO.md#1-set-up-the-cluster).
 - Docker, k3d, kubectl and Helm (`desk doctor`).
 - `/etc/hosts` entries for `icc.plt` and `svcs.gw.plt` (see the desk README).
-- `npm login` with an account of the `@platformatic` organization. `desk deploy` passes `~/.npmrc` to the image
-  build as a secret, so `npm install` in the Dockerfile can fetch the private packages; use `--npmrc <file>` for
-  another credentials file.
 
 ## Deploy
 
@@ -190,8 +188,7 @@ what a configuration would change.
 
 ## Running locally
 
-You'll need Node.js 24.15.0 or later and Docker. While the Lavoratore packages are private, run
-`npm login` with an account that belongs to the `@platformatic` organization.
+You'll need Node.js 24.15.0 or later and Docker.
 
 ### Terminal 1 - Start the demo
 
@@ -290,6 +287,10 @@ received it ("Received by") and the pod which ran the object ("Ran on").
 ```sh
 BASE='https://lavoratore-demo.plt'
 ```
+
+The `kubectl` commands use your current context: check that `kubectl config current-context` prints
+`k3d-plt-development` first. If the demo was deployed with [credentials](#access), add `-u <user>:<password>` to
+the `curl` commands.
 
 ### 1. Single owner
 
@@ -529,10 +530,10 @@ the Workspace and read it back, through the wasm kernel.
   sleep 30; curl -sk "$BASE/coder/dev/wait?id=o2&timeout=30000" | jq '{member, status, output}'
   curl -sk "$BASE/counter/alpha/read" | jq .value
   ```
-- **Expected**: before the deletion, the model step and the tool step are `completed` and the counter is 1; the
-  second model round hangs. After the deletion the operation completes with `Recovered` on another pod: `Tasks`
-  replayed the settled steps without running the tool again, so the counter is still 1, and reran the interrupted
-  round. Nothing is lost, since every step was in Postgres.
+- **Expected**: before the deletion, the model step and the tool step are `completed` and the counter went up by
+  one; the second model round hangs. After the deletion the operation completes with `Recovered` on another pod:
+  `Tasks` replayed the settled steps without running the tool again, so the counter reads the same value as
+  before the deletion, and reran the interrupted round. Nothing is lost, since every step was in Postgres.
 
 ### 16. Coder failover mid-turn, settled step
 
@@ -583,16 +584,17 @@ the callback catches it, or the exception would stop the worker thread with ever
   ```sh
   curl -sk "$BASE/counter/alpha/read" | jq '{member, thread, activation}'
   curl -sk "$BASE/coder/dev/restart" | jq .
-  curl -sk "$BASE/coder/dev/operations" | jq '[.operations[].status]'
+  sleep 1; curl -sk "$BASE/coder/dev/operations" | jq '[.operations[].status]'
   curl -sk "$BASE/coder/dev/script?responses=hang,Recovered%20after%20restart" >/dev/null
   curl -sk "$BASE/coder/dev/submit?prompt=slow&operationId=o4&wait=20000" & sleep 2; curl -sk "$BASE/coder/dev/restart" >/dev/null; wait
-  curl -sk "$BASE/coder/dev/wait?id=o4&timeout=30000" | jq '{status, output}'
+  sleep 1; curl -sk "$BASE/coder/dev/wait?id=o4&timeout=30000" | jq '{status, output}'
   curl -sk "$BASE/counter/alpha/read" | jq '{member, thread, activation}'
   ```
 - **Expected**: the operations are read back after the restart; the submit pending on the hanging round fails with
   `PLT_LAVORATORE_DO_ABORTED`, `restart requested from the demo`, then the operation completes with
   `Recovered after restart`; the counter on the same pod keeps its `thread` and `activation`: only the `Coder`
-  was reset.
+  was reset. `restart` answers before the object aborts, a moment later: a call sent at once can reach the
+  instance being aborted and fail the same way, hence the `sleep 1`.
 
 ## Using a real model
 
@@ -649,12 +651,23 @@ Dockerfile:
 | `PLT_DO_REPLICA_URL` | the cluster Postgres | Replica of the object databases |
 | `PLT_DO_SECRET` | `lavoratore-demo-secret` | Signs object IDs and authenticates pods. Public, which is fine for a local demo; set your own in a real deployment |
 | `PLT_DO_STORAGE_PATH` | `/tmp/durable-objects` | Local cache of the object databases |
+| `PLT_DEMO_USERNAME`, `PLT_DEMO_PASSWORD` | unset | The credentials every request must carry, when both are set; see [Access](#access) |
 | `PLT_AGENT_PROVIDER` | `faux` | Model provider of `AgentSession`: `faux`, or a pi-ai provider such as `anthropic`, `openai`, `vercel-ai-gateway`, `openrouter`, `google` |
 | `PLT_AGENT_MODEL` | `claude-sonnet-5-5`, `gpt-6-sol`, `anthropic/claude-sonnet-5.5` | Model ID; required for providers without a default |
 | `PLT_CODER_PROVIDER` | `scripted` | Model provider of `Coder`: `scripted`, or an AI SDK provider among `openai`, `anthropic` and `gateway` (the Vercel AI Gateway) |
 | `PLT_CODER_MODEL` | `gpt-6-sol`, `claude-sonnet-5-5`, `anthropic/claude-sonnet-5.5` | Model ID of `Coder`; through the gateway, `openai/gpt-6-sol` for OpenAI |
 | `PLT_CODER_REASONING_EFFORT` | `high` | Reasoning effort asked of OpenAI models, with their reasoning summary; `none` asks for neither |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `AI_GATEWAY_API_KEY`, ... | unset | The key the provider reads, passed at deploy time with `--envfile` |
+
+### Access
+
+The image sets no credentials, so the demo asks for none on a local cluster or when run locally. When
+`PLT_DEMO_USERNAME` and `PLT_DEMO_PASSWORD` are both set, every request needs them with HTTP basic authentication:
+the dashboard, the API and the WebSockets, which a browser opens with the credentials the page was loaded with.
+
+For a demo others can reach, set both, and your own `PLT_DO_SECRET`, in the env file passed to the deploy with
+`--envfile`, next to the keys of the models. Keep the same `PLT_DO_SECRET` from one version to the next: it signs
+the IDs of the objects, and the pods of the two versions authenticate each other with it while the objects move.
 
 ## Development
 

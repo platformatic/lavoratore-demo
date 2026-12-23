@@ -30,14 +30,7 @@ profile, which installs ICC, Machinist and the Workflow service with hot reload,
 
 ## 2. Deploy the demo
 
-The lavoratore packages are private on npm, and the image build installs them with your npm credentials. Log in
-with an account of the `@platformatic` organization first:
-
-```sh
-npm login
-```
-
-Then, from the root of this repository:
+From the root of this repository:
 
 ```sh
 desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-replicas 3 --max-replicas 6
@@ -73,9 +66,8 @@ objects fail.
 Open the dashboard at `https://lavoratore-demo.plt/`. The application also shows up in ICC at `https://icc.plt`,
 as the Watt `lavoratore-demo`: its **Durable Objects** page, the last entry of the sidebar of the Watt, lists the
 classes with their objects, storage and calls, the versions with their pods, and the objects each pod holds. Keep
-it open next to the dashboard while you run the steps below. It needs an `ICC_REPO` checkout which includes
-[icc-3#1169](https://github.com/platformatic/icc-3/pull/1169), and the `watt-extra` version set in the
-`Dockerfile`.
+it open next to the dashboard while you run the steps below. It needs an `ICC_REPO` checkout with the Durable
+Objects page, which ICC 3.22.0 has, and `watt-extra` 1.22.0 or later, which the `Dockerfile` installs.
 
 ### Optional: a real model for the agents
 
@@ -220,10 +212,11 @@ No pi is involved. By default the model is scripted, so no API key is needed.
    thread and activation are in the state line, and the **live** tag says the WebSocket is connected.
 2. **A tool on another pod.** Set the script `count:alpha,Counted alpha` and submit: `increment_counter` calls the
    `alpha` counter, usually on another pod. The Counter row of the Actions panel reads it.
-3. **Failover mid-turn.** Set the script `count:alpha,hang,Recovered` and submit: the counter goes to 2, then the
-   second model round hangs and the operation stays `running`. Delete the owner pod. After the member record
-   expires, the operation completes with `Recovered` on another pod, and the counter is still 2: the settled tool
-   step was replayed from the journal, not run again, and only the interrupted round was rerun.
+3. **Failover mid-turn.** Set the script `count:alpha,hang,Recovered` and submit: the counter goes up by one, then
+   the second model round hangs and the operation stays `running`. Note the value of `alpha` and delete the owner
+   pod. After the member record expires, the operation completes with `Recovered` on another pod, and the counter
+   has the same value: the settled tool step was replayed from the journal, not run again, and only the
+   interrupted round was rerun.
 4. **Crash between a settled step and its checkpoint.** Set the script `count:beta,Counted beta` and click **Submit,
    crash after increment_counter**: the object aborts right after the tool step was journaled. The next poll
    recovers it: the operation completes, `beta` is 1.
