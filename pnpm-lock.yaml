@@ -36,14 +36,14 @@ importers:
         specifier: 1.5.2
         version: 1.5.2
       '@platformatic/lavoratore':
-        specifier: ^0.18.0
-        version: 0.18.0(@platformatic/sqlite-js-stream-paged-vfs@0.12.0)(fastify@5.12.8)
+        specifier: ^0.19.0
+        version: 0.19.0(@platformatic/sqlite-js-stream-paged-vfs@0.12.0)(fastify@5.12.8)
       '@platformatic/lavoratore-caposquadra':
-        specifier: ^0.18.0
-        version: 0.18.0(@platformatic/sqlite-js-stream-paged-vfs@0.12.0)(fastify@5.12.8)
+        specifier: ^0.19.0
+        version: 0.19.0(@platformatic/sqlite-js-stream-paged-vfs@0.12.0)(fastify@5.12.8)
       '@platformatic/lavoratore-replication':
-        specifier: ^0.18.0
-        version: 0.18.0
+        specifier: ^0.19.0
+        version: 0.19.0
       '@platformatic/runtime':
         specifier: ^3.79.0
         version: 3.79.0
@@ -930,16 +930,16 @@ packages:
     resolution: {integrity: sha512-tD/ISatMBN7QtuOwjSVCb9AIlzF3H7HJvTclAxJxCBFLgJwy4QxB99l1vMUftA6SO1kx+Axl51KkECc/sbkDyQ==}
     engines: {node: '>=22.19.0'}
 
-  '@platformatic/lavoratore-caposquadra@0.18.0':
-    resolution: {integrity: sha512-600lUDKXvkR+R26B9JLO1gpmlWmcP8XlcuJ8TuEYve5zD3dCrCXeziXIKpJnK/jyPUszDWxMlM/7helFCwY/cg==}
+  '@platformatic/lavoratore-caposquadra@0.19.0':
+    resolution: {integrity: sha512-8K4jg7Y2uE2R+bZ+2+JvtrcswFv4BJkKJnPPATT1JhBEbjPQLL+dlMLwkRMJuROrHbcqhx5+mEcvsi6MqM99Tg==}
     engines: {node: '>=24.15.0'}
 
-  '@platformatic/lavoratore-replication@0.18.0':
-    resolution: {integrity: sha512-Tls1s5nz1kPkc0tzz+FsYzAE2/Hbh4aDKD7ub3jC6WLwlRw2pAzrLIlfXZkeidAngotChblOaTBSCZaV6kAaKA==}
+  '@platformatic/lavoratore-replication@0.19.0':
+    resolution: {integrity: sha512-SUJ0mbRcO5vlrctu5OnxIy7lfTj8ydIHMVRucNr+XjujGbVoYbHV+NVa5q4O5X7GWNk5i/LHGWhPQ3flI9sWzQ==}
     engines: {node: '>=24.15.0'}
 
-  '@platformatic/lavoratore@0.18.0':
-    resolution: {integrity: sha512-inqNejN2X4vCu7sEXEZggGXaVRSlGtNSJH3giODm1NsRhmDxpvsqPUUoEhp1L48pLqsDGPxievs8kq6iVly1sg==}
+  '@platformatic/lavoratore@0.19.0':
+    resolution: {integrity: sha512-QQnZwW9MpDDhuVbnyQsWRo28RtXdX1fF8EwiqB5yqbedzcwNfxyi70CQ8l8wDgD+0S95oFQf6I2gIgyFofi6Kg==}
     engines: {node: '>=24.15.0'}
 
   '@platformatic/metrics@3.79.0':
@@ -2579,10 +2579,6 @@ packages:
     resolution: {integrity: sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA==}
     engines: {node: '>=20.18.1'}
 
-  undici@8.12.4:
-    resolution: {integrity: sha512-8Mx+uNKKER2bA4AdtedkqRbwUCIJFr2nJckXRe5yrDqzePqwLP7VNcctN8/XdmDSbF7mS+jJKIszlL+vbam1VA==}
-    engines: {node: '>=22.19.0'}
-
   undici@8.14.1:
     resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
     engines: {node: '>=22.19.0'}
@@ -2718,10 +2714,10 @@ snapshots:
 
   '@aws-sdk/checksums@3.1002.5':
     dependencies:
-      '@aws-sdk/core': 3.981.0
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
-      '@smithy/types': 4.20.0
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.2
+      '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@aws-sdk/client-bedrock-runtime@3.1127.0':
@@ -2742,15 +2738,15 @@ snapshots:
   '@aws-sdk/client-s3@3.1171.0':
     dependencies:
       '@aws-sdk/checksums': 3.1002.5
-      '@aws-sdk/core': 3.981.0
-      '@aws-sdk/credential-provider-node': 3.972.97
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/credential-provider-node': 3.973.2
       '@aws-sdk/middleware-sdk-s3': 3.972.89
-      '@aws-sdk/signature-v4-multi-region': 3.996.52
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.2
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
-      '@smithy/types': 4.20.0
+      '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@aws-sdk/core@3.981.0':
@@ -2960,11 +2956,11 @@ snapshots:
 
   '@aws-sdk/middleware-sdk-s3@3.972.89':
     dependencies:
-      '@aws-sdk/core': 3.981.0
-      '@aws-sdk/signature-v4-multi-region': 3.996.52
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
-      '@smithy/types': 4.20.0
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.2
+      '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@aws-sdk/middleware-websocket@3.972.66':
@@ -3876,7 +3872,7 @@ snapshots:
       fastify: 5.12.8
       fastify-plugin: 6.0.1
       iovalkey: 0.4.0
-      undici: 8.12.4
+      undici: 8.14.1
     transitivePeerDependencies:
       - supports-color
 
@@ -3935,12 +3931,12 @@ snapshots:
       '@platformatic/globals': 3.79.0
       '@watchable/unpromise': 1.0.2
 
-  '@platformatic/lavoratore-caposquadra@0.18.0(@platformatic/sqlite-js-stream-paged-vfs@0.12.0)(fastify@5.12.8)':
+  '@platformatic/lavoratore-caposquadra@0.19.0(@platformatic/sqlite-js-stream-paged-vfs@0.12.0)(fastify@5.12.8)':
     dependencies:
       '@platformatic/basic': 3.79.0
       '@platformatic/foundation': 3.79.0
       '@platformatic/globals': 3.79.0
-      '@platformatic/lavoratore': 0.18.0(@platformatic/sqlite-js-stream-paged-vfs@0.12.0)(fastify@5.12.8)
+      '@platformatic/lavoratore': 0.19.0(@platformatic/sqlite-js-stream-paged-vfs@0.12.0)(fastify@5.12.8)
     transitivePeerDependencies:
       - '@platformatic/sqlite-js-stream-paged-vfs'
       - bufferutil
@@ -3948,7 +3944,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@platformatic/lavoratore-replication@0.18.0':
+  '@platformatic/lavoratore-replication@0.19.0':
     dependencies:
       '@platformatic/basic': 3.79.0
       '@platformatic/fast-s3': 0.2.0
@@ -3964,7 +3960,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@platformatic/lavoratore@0.18.0(@platformatic/sqlite-js-stream-paged-vfs@0.12.0)(fastify@5.12.8)':
+  '@platformatic/lavoratore@0.19.0(@platformatic/sqlite-js-stream-paged-vfs@0.12.0)(fastify@5.12.8)':
     dependencies:
       '@aws-sdk/client-s3': 3.1171.0
       '@iarna/toml': 2.2.5
@@ -4248,8 +4244,8 @@ snapshots:
 
   '@smithy/node-http-handler@4.14.2':
     dependencies:
-      '@smithy/core': 3.41.0
-      '@smithy/types': 4.20.0
+      '@smithy/core': 3.43.2
+      '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@smithy/signature-v4@5.7.5':
@@ -5603,8 +5599,6 @@ snapshots:
   undici-types@8.9.0: {}
 
   undici@7.30.2: {}
-
-  undici@8.12.4: {}
 
   undici@8.14.1: {}
 
