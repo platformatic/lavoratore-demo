@@ -44,8 +44,6 @@ desk deploy --profile development --dir . --hostname lavoratore-demo.plt --min-r
   them serve the classes, and when a newer version is deployed it drains the previous one, whose objects move to
   the new pods ([step 8](#8-a-new-version-with-icc)). No command has to be run for the classes, on the first deploy
   or on the next ones.
-- Do not use `--no-skew` here: an in-place workload and the versioned ones cannot be mixed in a profile with skew
-  protection, as the desk README says.
 - desk deploys to your **current** kube context. `desk cluster up` makes `k3d-plt-development` current, but check
   it before deploying, especially if your kubeconfig also has remote clusters:
   ```sh

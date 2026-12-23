@@ -158,8 +158,7 @@ The `development` profile enables the skew protection of ICC, under which every 
 its own workload, named after the image tag (`lavoratore-demo-<tag>`, or `lavoratore-demo-<version>` with
 `--version`), and keeps the previous one running for a while. ICC orders the versions for the Durable Objects: it
 promotes the pods of the version it activates, from then on the only ones receiving objects, and drains the
-previous version, whose objects move to the new pods; the previous version is expired once it holds none. Do not
-deploy with `--no-skew` in this profile: an in-place workload and the versioned ones cannot be mixed. See
+previous version, whose objects move to the new pods; the previous version is expired once it holds none. See
 [A new version with ICC](DEMO.md#8-a-new-version-with-icc).
 
 ### Durable Object classes
